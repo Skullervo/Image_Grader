@@ -37,6 +37,33 @@ C:/Users/sylisiur/Projects/Rater_django/.venv/Scripts/python.exe manage.py runse
 
 Sovellus on käytettävissä osoitteessa: http://127.0.0.1:8000/
 
+## Versionhallinta
+
+Projekti käyttää Git-versionhallintaa. Repositorio on alustettu ja ensimmäinen commit tehty.
+
+### Git-komennot
+
+```bash
+# Tarkista muutokset
+git status
+
+# Lisää muutokset
+git add .
+
+# Tallenna muutokset
+git commit -m "Kuvaa muutoksia"
+
+# Näytä historia
+git log --oneline
+```
+
+### Huomioita versionhallinnassa
+
+- **DICOM-tiedostoja ei tallenneta** versionhallintaan niiden koon ja yksityisyyden vuoksi
+- **Tietokanta (db.sqlite3)** ei ole mukana versionhallinnassa
+- **Virtuaaliympäristö (.venv/)** on jätetty pois
+- **__pycache__/ kansiot** sivuutetaan automaattisesti
+
 ## Kansiorakenne kuvaille
 
 Luo kuvat `mri_images/` kansioon seuraavan rakenteen mukaisesti:
@@ -103,6 +130,26 @@ mri_images/
 - **DICOM**: pydicom-kirjasto
 - **Ikkunointi**: Numpy-pohjaiset laskutoimitukset
 - **Optimointi**: Kuvien välimuistitus
+
+## Kehityshistoria
+
+**v1.0.0** (Initial Release)
+- Perus Django-sovellus rinnakkaisella kuvanäytöllä
+- DICOM-tiedostojen tuki
+- Ikkunointi-ominaisuudet
+- Synkroninen pikseliarvojen näyttö
+- AEC Rater DB -kansiorakenteen tuki
+- Lääketieteellinen käyttöliittymä
+- Automaattinen ja manuaalinen ikkunointi
+- Kudostyyppikohtaiset esiasetukset
+
+## Tekijätiedot
+
+Kehitetty Python 3.12.5 + Django 5.2.7 ympäristössä VS Code -editorilla.
+
+## Lisenssi
+
+Projekti kehityskäytössä.
 
 ## Kehitystyö
 
