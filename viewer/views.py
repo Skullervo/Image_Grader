@@ -93,6 +93,23 @@ def get_image(request, session_id, folder_num, filename):
             ds = pydicom.dcmread(image_path)
             pixel_array = ds.pixel_array.astype(np.float32)
             
+            # Apply HU conversion for CBCT data
+            # Based on global intensity analysis: 0-32767 range
+            # Convert to HU scale: slope = 0.122074, intercept = -1000.0
+            hu_slope = 0.122074
+            hu_intercept = -1000.0
+            
+            # Check if DICOM has its own rescale parameters
+            rescale_slope = getattr(ds, 'RescaleSlope', None)
+            rescale_intercept = getattr(ds, 'RescaleIntercept', None)
+            
+            if rescale_slope is not None and rescale_intercept is not None:
+                # Use DICOM rescale parameters if available
+                pixel_array = pixel_array * float(rescale_slope) + float(rescale_intercept)
+            else:
+                # Apply our CBCT HU conversion
+                pixel_array = pixel_array * hu_slope + hu_intercept
+            
             # Get DICOM default windowing if available
             dicom_wc = getattr(ds, 'WindowCenter', None)
             dicom_ww = getattr(ds, 'WindowWidth', None)
@@ -224,18 +241,32 @@ def get_pixel_value(request, session_id, folder_num, filename):
         # Read DICOM file
         if filename.lower().endswith('.dcm'):
             dicom_data = pydicom.dcmread(full_path)
-            pixel_array = dicom_data.pixel_array
+            pixel_array = dicom_data.pixel_array.astype(np.float32)
+            
+            # Apply HU conversion (same as in get_image function)
+            # Check for DICOM rescale parameters first
+            if hasattr(dicom_data, 'RescaleSlope') and hasattr(dicom_data, 'RescaleIntercept'):
+                rescale_slope = dicom_data.RescaleSlope
+                rescale_intercept = dicom_data.RescaleIntercept
+                pixel_array = pixel_array * float(rescale_slope) + float(rescale_intercept)
+            else:
+                # Apply our CBCT HU conversion (0-32767 → -1000 to +3000 HU)
+                hu_slope = 0.122074
+                hu_intercept = -1000.0
+                pixel_array = pixel_array * hu_slope + hu_intercept
             
             # Check if coordinates are valid
             if 0 <= x < pixel_array.shape[1] and 0 <= y < pixel_array.shape[0]:
-                pixel_value = int(pixel_array[y, x])  # Note: numpy uses [row, col] indexing
+                # Get HU value at the specified coordinates
+                hu_value = round(float(pixel_array[y, x]))  # Round to integer
                 
                 return JsonResponse({
-                    'pixel_value': pixel_value,
+                    'pixel_value': hu_value,  # Now returns rounded HU value
                     'x': x,
                     'y': y,
                     'image_width': pixel_array.shape[1],
-                    'image_height': pixel_array.shape[0]
+                    'image_height': pixel_array.shape[0],
+                    'is_hu_converted': True
                 })
             else:
                 return JsonResponse({'error': 'Coordinates out of bounds'}, status=400)

@@ -186,19 +186,19 @@
                         </div>
                         
                         <div class="mb-3">
-                            <label for="window-center" class="form-label">Window Center:</label>
-                            <input type="range" class="form-range" id="window-center" min="0" max="10000" value="3500">
-                            <span id="wc-value">3500</span>
+                            <label for="window-center" class="form-label">Window Center (HU):</label>
+                            <input type="range" class="form-range" id="window-center" min="-1000" max="3000" value="1000">
+                            <span id="wc-value">1000</span>
                         </div>
                         
                         <div class="mb-3">
-                            <label for="window-width" class="form-label">Window Width:</label>
-                            <input type="range" class="form-range" id="window-width" min="100" max="8000" value="3500">
-                            <span id="ww-value">3500</span>
+                            <label for="window-width" class="form-label">Window Width (HU):</label>
+                            <input type="range" class="form-range" id="window-width" min="100" max="4000" value="3000">
+                            <span id="ww-value">3000</span>
                         </div>
                         
                         <div class="mb-2 small text-info">
-                            <i class="fas fa-info-circle"></i> Display range: <span id="window-range">1750 - 5250</span> (pixel values)
+                            <i class="fas fa-info-circle"></i> Display range: <span id="window-range">-500 - 2500 HU</span>
                         </div>
                         
                         <button class="btn btn-secondary btn-sm" id="reset-window">
@@ -210,9 +210,9 @@
                         </button>
                         
                         <div class="mt-2">
-                            <small class="text-muted">Presets:</small><br>
+                            <small class="text-muted">HU Presets:</small><br>
                             <div class="btn-group btn-group-sm" role="group">
-                                <button class="btn btn-outline-light preset-btn" data-center="2000" data-width="4000">
+                                <button class="btn btn-outline-light preset-btn" data-center="0" data-width="1000">
                                     <i class="fas fa-brain"></i> Brain
                                 </button>
                                 <button class="btn btn-outline-light preset-btn" data-center="400" data-width="1500">

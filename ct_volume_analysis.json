@@ -1,0 +1,118 @@
+{
+  "shape": [
+    200,
+    758,
+    758
+  ],
+  "dtype": "int16",
+  "total_voxels": 114912800,
+  "min_value": 2779,
+  "max_value": 2779,
+  "mean_value": 2779.0,
+  "std_value": 0.0,
+  "metadata": {
+    "modality": "CBCT",
+    "photometric_interpretation": "MONOCHROME2",
+    "bits_stored": 16,
+    "bits_allocated": 16,
+    "pixel_representation": 1
+  },
+  "percentiles": {
+    "1%": 2779.0,
+    "5%": 2779.0,
+    "10%": 2779.0,
+    "25%": 2779.0,
+    "50%": 2779.0,
+    "75%": 2779.0,
+    "90%": 2779.0,
+    "95%": 2779.0,
+    "99%": 2779.0
+  },
+  "slice_analysis": [
+    {
+      "slice_index": 0,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    },
+    {
+      "slice_index": 1,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    },
+    {
+      "slice_index": 2,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    },
+    {
+      "slice_index": 3,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    },
+    {
+      "slice_index": 4,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    },
+    {
+      "slice_index": 5,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    },
+    {
+      "slice_index": 6,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    },
+    {
+      "slice_index": 7,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    },
+    {
+      "slice_index": 8,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    },
+    {
+      "slice_index": 9,
+      "min": 2779,
+      "max": 2779,
+      "mean": 2779.0,
+      "std": 0.0,
+      "unique_values": 1
+    }
+  ],
+  "unique_values_count": 1,
+  "is_constant": true,
+  "unique_values": [
+    2779
+  ]
+}

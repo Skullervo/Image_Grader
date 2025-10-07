@@ -5,13 +5,61 @@ class MedicalImageViewer {
         this.currentSession = null;
         this.imagePairs = [];
         this.currentSlice = 0;
-        this.windowCenter = 3500;  // Better default for medical images
-        this.windowWidth = 3500;   // Better default for medical images
+        
+        // HU conversion parameters (from global intensity analysis)
+        this.huSlope = 0.122074;      // Calculated from 0-32767 → -1000 to +3000 HU
+        this.huIntercept = -1000.0;   // Air at -1000 HU
+        this.useHUConversion = true;  // Enable HU conversion by default
+        
+        // Default window/level in HU values optimized for CBCT
+        this.windowCenter = this.useHUConversion ? 1000 : 16384;  // 1000 HU (bone range) for CBCT
+        this.windowWidth = this.useHUConversion ? 3000 : 8000;     // 3000 HU width for full range visualization
         
         this.initEventListeners();
         
-        // Initialize window range display
-        setTimeout(() => this.updateWindowRange(), 100);
+        // Initialize UI controls with correct values
+        setTimeout(() => {
+            this.initializeSliders();
+            this.updateWindowRange();
+        }, 100);
+    }
+    
+    // Convert raw pixel value to HU
+    pixelToHU(pixelValue) {
+        if (!this.useHUConversion) return pixelValue;
+        return pixelValue * this.huSlope + this.huIntercept;
+    }
+    
+    // Convert HU back to pixel value
+    huToPixel(huValue) {
+        if (!this.useHUConversion) return huValue;
+        return (huValue - this.huIntercept) / this.huSlope;
+    }
+    
+    // Get display value (assumes backend already returns HU values)
+    getDisplayValue(pixelValue) {
+        if (this.useHUConversion) {
+            return Math.round(pixelValue) + ' HU';  // Ensure integer display
+        }
+        return Math.round(pixelValue).toString();
+    }
+
+    initializeSliders() {
+        // Set slider values to match current window settings
+        const centerSlider = document.getElementById('window-center');
+        const widthSlider = document.getElementById('window-width');
+        const centerValue = document.getElementById('wc-value');
+        const widthValue = document.getElementById('ww-value');
+        
+        if (centerSlider) {
+            centerSlider.value = this.windowCenter;
+            if (centerValue) centerValue.textContent = this.windowCenter;
+        }
+        
+        if (widthSlider) {
+            widthSlider.value = this.windowWidth;
+            if (widthValue) widthValue.textContent = this.windowWidth;
+        }
     }
     
     initEventListeners() {
@@ -122,7 +170,7 @@ class MedicalImageViewer {
     
     async loadRandomAnatomy() {
         const randomBtn = document.getElementById('random-anatomy-btn');
-        randomBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Arpoo...';
+        randomBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Randomizing...';
         randomBtn.disabled = true;
         this.showLoading();
         
@@ -152,10 +200,13 @@ class MedicalImageViewer {
                 }
                 
                 this.setupSliceControls();
-                this.setSlice(0);
                 
-                // Auto-window the first image after a short delay
-                setTimeout(() => this.autoWindow(), 500);
+                // Start from middle slice instead of first
+                const middleSlice = Math.floor(this.imagePairs.length / 2);
+                this.setSlice(middleSlice);
+                
+                // Note: Auto-window disabled to use our preset values
+                // User can manually click "Auto Window" if needed
                 
                 // Show controls
                 document.getElementById('controls-panel').style.display = 'block';
@@ -263,8 +314,14 @@ class MedicalImageViewer {
     }
     
     resetWindowing() {
-        this.windowCenter = 3500;
-        this.windowWidth = 3500;
+        // Reset to appropriate values based on HU conversion setting
+        if (this.useHUConversion) {
+            this.windowCenter = 1000;  // Bone level (1000 HU)
+            this.windowWidth = 3000;   // 3000 HU width
+        } else {
+            this.windowCenter = 16384; // Middle of 0-32767 range
+            this.windowWidth = 8000;   // Reasonable raw width
+        }
         
         document.getElementById('window-center').value = this.windowCenter;
         document.getElementById('window-width').value = this.windowWidth;
@@ -278,7 +335,12 @@ class MedicalImageViewer {
     updateWindowRange() {
         const min = Math.round(this.windowCenter - this.windowWidth / 2);
         const max = Math.round(this.windowCenter + this.windowWidth / 2);
-        document.getElementById('window-range').textContent = `${min} - ${max}`;
+        
+        if (this.useHUConversion) {
+            document.getElementById('window-range').textContent = `${min} - ${max} HU`;
+        } else {
+            document.getElementById('window-range').textContent = `${min} - ${max} (pixel values)`;
+        }
     }
     
     setWindowing(center, width) {
@@ -333,18 +395,20 @@ class MedicalImageViewer {
             const responses = await Promise.all(requests);
             const data = await Promise.all(responses.map(r => r.json()));
             
-            // Update both pixel value displays
+            // Update both pixel value displays with HU conversion
             if (!data[0].error) {
                 const pixelValueSpan1 = document.getElementById('pixel-value-1');
                 if (pixelValueSpan1) {
-                    pixelValueSpan1.textContent = `${data[0].pixel_value} (${x},${y})`;
+                    const displayValue = this.getDisplayValue(data[0].pixel_value);
+                    pixelValueSpan1.textContent = `${displayValue} (${x},${y})`;
                 }
             }
             
             if (!data[1].error) {
                 const pixelValueSpan2 = document.getElementById('pixel-value-2');
                 if (pixelValueSpan2) {
-                    pixelValueSpan2.textContent = `${data[1].pixel_value} (${x},${y})`;
+                    const displayValue = this.getDisplayValue(data[1].pixel_value);
+                    pixelValueSpan2.textContent = `${displayValue} (${x},${y})`;
                 }
             }
             
