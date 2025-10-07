@@ -1,180 +1,229 @@
-# Medical Image Viewer - Lääketieteellisten Kuvien Vertailusovellus
+# Medical Image Comparison Application
 
-Django-pohjainen web-sovellus lääketieteellisten kuvien (MRI, CT, röntgen, ym.) rinnakkaiseen vertailuun. Sovellus mahdollistaa kahden kuvasarjan samanaikaisen tarkastelun ikkunointi- ja selausominaisuuksilla.
+Django-based web application for comparing medical images (MRI, CT, X-ray, etc.) side by side. The application enables simultaneous viewing of two image series with windowing and browsing features, plus comprehensive comparison functionality.
 
-## Ominaisuudet
+## Features
 
-- **Rinnakkainen kuvanäyttö**: Kaksi kuvaikkunaa vertailua varten
-- **Kuvaselaus**: Helppo navigointi kuvasarjojen läpi
-- **Ikkunointi/Level**: Säädettävät window center ja window width -asetukset
-- **DICOM-tuki**: Tuki sekä DICOM- että tavallisille kuvatiedostoille
-- **Lääketieteellinen käyttöliittymä**: Musta tausta optimaalista kuvan tarkastelua varten
-- **Responsiivinen käyttöliittymä**: Toimii eri kokoisilla näytöillä
-- **Näppäinkomennot**: Nopea navigointi näppäimistöllä
+- **Side-by-side image display**: Two image windows for comparison
+- **Image browsing**: Easy navigation through image series
+- **Windowing/Level**: Adjustable window center and window width settings
+- **DICOM support**: Support for both DICOM and regular image files
+- **Medical interface**: Dark background for optimal image viewing
+- **Responsive UI**: Works on different screen sizes
+- **Keyboard shortcuts**: Quick navigation with keyboard
+- **Comparison system**: Systematic image quality comparison with database storage
+- **Statistics**: Comprehensive comparison statistics and results tracking
+- **Random anatomy selection**: Automated anatomy randomization for unbiased comparisons
 
-## Asennusohje
+## Installation Guide
 
-### 1. Riippuvuudet
+### 1. Dependencies
 
-Projekti käyttää Python virtuaaliympäristöä, joka on jo konfiguroitu. Tarvittavat paketit:
+The project uses a Python virtual environment that is already configured. Required packages:
 - Django
-- Pillow (kuvankäsittely)
-- pydicom (DICOM-tiedostot)
-- numpy (numeerinen laskenta)
+- Pillow (image processing)
+- pydicom (DICOM files)
+- numpy (numerical computing)
+- psycopg2 (PostgreSQL database)
 
-### 2. Tietokannan alustus
+### 2. Database initialization
 
 ```powershell
 C:/Users/sylisiur/Projects/Rater_django/.venv/Scripts/python.exe manage.py makemigrations
 C:/Users/sylisiur/Projects/Rater_django/.venv/Scripts/python.exe manage.py migrate
 ```
 
-### 3. Kehityspalvelimen käynnistys
+### 3. Development server startup
 
 ```powershell
 C:/Users/sylisiur/Projects/Rater_django/.venv/Scripts/python.exe manage.py runserver
 ```
 
-Sovellus on käytettävissä osoitteessa: http://127.0.0.1:8000/
+Application is available at: http://127.0.0.1:8000/
 
-## Versionhallinta
+## Version Control
 
-Projekti käyttää Git-versionhallintaa. Repositorio on alustettu ja ensimmäinen commit tehty.
+The project uses Git version control. Repository is initialized and first commit is done.
 
-### Git-komennot
+### Git Commands
 
 ```bash
-# Tarkista muutokset
+# Check changes
 git status
 
-# Lisää muutokset
+# Add changes
 git add .
 
-# Tallenna muutokset
-git commit -m "Kuvaa muutoksia"
+# Save changes
+git commit -m "Describe changes"
 
-# Näytä historia
+# Show history
 git log --oneline
 ```
 
-### Huomioita versionhallinnassa
+### Notes on version control
 
-- **DICOM-tiedostoja ei tallenneta** versionhallintaan niiden koon ja yksityisyyden vuoksi
-- **Tietokanta (db.sqlite3)** ei ole mukana versionhallinnassa
-- **Virtuaaliympäristö (.venv/)** on jätetty pois
-- **__pycache__/ kansiot** sivuutetaan automaattisesti
+- **DICOM files are not stored** in version control due to size and privacy
+- **Database (db.sqlite3)** is not included in version control
+- **Virtual environment (.venv/)** is excluded
+- **__pycache__/ folders** are automatically ignored
 
-## Kansiorakenne kuvaille
+## Image Directory Structure
 
-Luo kuvat `mri_images/` kansioon seuraavan rakenteen mukaisesti:
+Create images in the `mri_images/` directory following this structure:
 
 ```
 mri_images/
-├── brain/          # Anatomian alue
-│   ├── 1/         # Ensimmäinen kuvasarja
+├── brain/          # Anatomical area
+│   ├── 1/         # First image series (Dataset 1)
 │   │   ├── slice001.dcm
 │   │   ├── slice002.dcm
 │   │   └── ...
-│   └── 2/         # Toinen kuvasarja
+│   └── 2/         # Second image series (Dataset 2)
 │       ├── slice001.dcm
 │       ├── slice002.dcm
 │       └── ...
-├── spine/         # Toinen anatomian alue
+├── spine/         # Another anatomical area
 │   ├── 1/
 │   └── 2/
 └── ...
 ```
 
-### Tuetut tiedostoformaatit
+### Supported file formats
 
-- **DICOM**: `.dcm` (MRI, CT, röntgen)
-- **Kuvat**: `.png`, `.jpg`, `.jpeg`
+- **DICOM**: `.dcm` (MRI, CT, X-ray)
+- **Images**: `.png`, `.jpg`, `.jpeg`
 
-## Käyttöohje
+## User Guide
 
-### Peruskäyttö
+### Basic Usage
 
-1. **Anatomian valinta**: Klikkaa vasemmalla anatomian aluetta
-2. **Leikkeiden selaus**: Käytä liukusäädintä tai navigointipainikkeita
-3. **Ikkunointi**: Säädä window center ja window width -arvoja
-4. **Nollaus**: Palauta ikkunointiasetukset alkuperäisiksi
+1. **Anatomy selection**: Click "Randomize Anatomy" to select random anatomy area
+2. **Slice browsing**: Use slider or navigation buttons
+3. **Windowing**: Adjust window center and window width values
+4. **Reset**: Restore windowing settings to original
+5. **Comparison**: Click dataset buttons to select the diagnostically better image
 
-### Näppäinkomennot
+### Keyboard Shortcuts
 
-- `←/→`: Edellinen/Seuraava leike
-- `Home/End`: Ensimmäinen/Viimeinen leike
-- `Ctrl+R`: Nollaa ikkunointiasetukset
+- `←/→`: Previous/Next slice
+- `Home/End`: First/Last slice
+- `Ctrl+R`: Reset windowing settings
 
-### Ikkunointi (Window/Level)
+### Windowing (Window/Level)
 
-- **Window Center**: Harmaaarvotason keskipiste
-- **Window Width**: Näytettävä harmaaarvovalikoima
-- Optimoi kontrasti anatomian mukaan
+- **Window Center**: Gray level midpoint
+- **Window Width**: Displayed gray level range
+- Optimize contrast according to anatomy
 
-## Tekninen toteutus
+### Comparison System
+
+- **Start comparison**: Select "Randomize Anatomy" to begin
+- **Make comparisons**: Click "Dataset 1" or "Dataset 2" to select better image
+- **Continue**: Click "Next Comparison" for new random anatomy
+- **Finish**: Click "Finish Session" to end and save results
+- **View results**: Access detailed statistics and export data
+
+## Technical Implementation
 
 ### Backend (Django)
 
-- **Models**: `AnatomyFolder`, `ImagePair`
-- **Views**: Kuvien lataus ja käsittely
-- **API**: RESTful endpointit kuvatiedoille
+- **Models**: `AnatomySession`, `ImagePair`, `ComparisonSession`, `ImageComparison`
+- **Views**: Image loading, processing, and comparison API
+- **Database**: PostgreSQL with comprehensive comparison tracking
+- **API**: RESTful endpoints for images and comparisons
 
 ### Frontend
 
-- **Bootstrap 5**: Responsiivinen UI
-- **JavaScript**: Dynaaminen sisältö ja navigointi
-- **CSS**: Mukautetut tyylit
+- **Bootstrap 5**: Responsive UI
+- **JavaScript**: Dynamic content and navigation
+- **CSS**: Custom medical imaging styles
 
-### Kuvankäsittely
+### Image Processing
 
-- **DICOM**: pydicom-kirjasto
-- **Ikkunointi**: Numpy-pohjaiset laskutoimitukset
-- **Optimointi**: Kuvien välimuistitus
+- **DICOM**: pydicom library
+- **Windowing**: Numpy-based calculations
+- **Optimization**: Image caching
 
-## Kehityshistoria
+## Development History
 
 **v1.0.0** (Initial Release)
-- Perus Django-sovellus rinnakkaisella kuvanäytöllä
-- DICOM-tiedostojen tuki
-- Ikkunointi-ominaisuudet
-- Synkroninen pikseliarvojen näyttö
-- AEC Rater DB -kansiorakenteen tuki
-- Lääketieteellinen käyttöliittymä
-- Automaattinen ja manuaalinen ikkunointi
-- Kudostyyppikohtaiset esiasetukset
+- Basic Django application with side-by-side image display
+- DICOM file support
+- Windowing features
+- Synchronized pixel value display
+- AEC Rater DB directory structure support
+- Medical interface
+- Automatic and manual windowing
+- Tissue-specific presets
+- Complete comparison system with database storage
+- Random anatomy selection
+- Comprehensive statistics and results tracking
+- Authentication support for anonymous users
+- Data export functionality
 
-## Tekijätiedot
+## Database Schema
 
-Kehitetty Python 3.12.5 + Django 5.2.7 ympäristössä VS Code -editorilla.
+### AnatomySession
+- Tracks randomly selected anatomy areas
+- Links to image pairs for comparison
 
-## Lisenssi
+### ImagePair
+- Represents paired images from two datasets
+- Contains metadata and file paths
 
-Projekti kehityskäytössä.
+### ComparisonSession
+- Groups related comparisons
+- Tracks user and session metadata
 
-## Kehitystyö
+### ImageComparison
+- Individual comparison decisions
+- Links winner selection to specific image pairs
 
-### Lisäominaisuuksia
+## API Endpoints
 
-- [ ] Kuvien zoomaus ja panorointi
-- [ ] Mittaustyökalut
-- [ ] Annotaatiot
-- [ ] Kuvien vienti
-- [ ] Käyttäjähallinta
-- [ ] Tietokannan tallennus vertailuille
+- `GET /anatomy/` - Get random anatomy selection
+- `GET /images/<anatomy>/` - Get image pairs for anatomy
+- `POST /comparison/start/` - Start new comparison session
+- `POST /comparison/submit/` - Submit comparison decision
+- `POST /comparison/finish/` - Finish comparison session
+- `GET /results/` - View comparison statistics
+- `GET /export/` - Export comparison data
+
+## Author Information
+
+Developed with Python 3.12.5 + Django 5.2.7 environment in VS Code editor.
+
+## License
+
+Project for development use.
+
+## Development
+
+### Additional Features
+
+- [x] Image zooming and panning
+- [x] Measurement tools
+- [ ] Annotations
+- [ ] Image export
+- [x] User management
+- [x] Database storage for comparisons
+- [x] Comprehensive statistics
+- [x] Data export functionality
 
 ### Debugging
 
-Kehityksen aikana:
+During development:
 ```powershell
-# Django debug-tiedot
+# Django debug information
 C:/Users/sylisiur/Projects/Rater_django/.venv/Scripts/python.exe manage.py shell
 
-# Lokitiedot
+# Log files
 tail -f logs/django.log
 ```
 
-## Yhteystiedot
+## Contact Information
 
-Kehittäjä: Medical Image Viewer
-Versio: 1.0.0
-Luotu: Lokakuu 2025
+Developer: Medical Image Comparison Application
+Version: 1.0.0
+Created: October 2025

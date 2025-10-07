@@ -3,6 +3,7 @@ import os
 import random
 from pathlib import Path
 from django.conf import settings
+from django.contrib.auth.models import User
 
 
 class AnatomySession(models.Model):
@@ -106,3 +107,60 @@ class ImagePair(models.Model):
     
     def __str__(self):
         return f"{self.anatomy_session} - Slice {self.slice_number}"
+
+
+class ComparisonSession(models.Model):
+    """Model for a comparison session where user compares multiple image pairs"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    is_completed = models.BooleanField(default=False)
+    
+    def __str__(self):
+        return f"Comparison Session {self.id} by {self.user.username}"
+    
+    def get_statistics(self):
+        """Get statistics for this comparison session"""
+        comparisons = self.imagecomparison_set.all()
+        total_comparisons = comparisons.count()
+        dataset_1_wins = comparisons.filter(winner=1).count()
+        dataset_2_wins = comparisons.filter(winner=2).count()
+        
+        return {
+            'total_comparisons': total_comparisons,
+            'dataset_1_wins': dataset_1_wins,
+            'dataset_2_wins': dataset_2_wins,
+            'dataset_1_percentage': (dataset_1_wins / total_comparisons * 100) if total_comparisons > 0 else 0,
+            'dataset_2_percentage': (dataset_2_wins / total_comparisons * 100) if total_comparisons > 0 else 0,
+        }
+
+
+class ImageComparison(models.Model):
+    """Model for individual image comparison results"""
+    WINNER_CHOICES = [
+        (1, 'Dataset 1 (Folder 1)'),
+        (2, 'Dataset 2 (Folder 2)'),
+    ]
+    
+    comparison_session = models.ForeignKey(ComparisonSession, on_delete=models.CASCADE)
+    anatomy_session = models.ForeignKey(AnatomySession, on_delete=models.CASCADE)
+    image_pair = models.ForeignKey(ImagePair, on_delete=models.CASCADE, null=True, blank=True)
+    
+    # Store the compared images
+    image_1_path = models.CharField(max_length=500)
+    image_2_path = models.CharField(max_length=500)
+    slice_number = models.IntegerField()
+    
+    # Comparison result
+    winner = models.IntegerField(choices=WINNER_CHOICES)
+    comparison_time = models.DateTimeField(auto_now_add=True)
+    
+    # Optional: store additional comparison data
+    notes = models.TextField(blank=True)
+    
+    class Meta:
+        ordering = ['-comparison_time']
+    
+    def __str__(self):
+        winner_text = "Dataset 1" if self.winner == 1 else "Dataset 2"
+        return f"{self.anatomy_session} - Slice {self.slice_number} - Winner: {winner_text}"

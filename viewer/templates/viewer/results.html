@@ -1,0 +1,263 @@
+<!DOCTY    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <style>
+        /* Company logo styling for results page */
+        .company-logo {
+            transition: all 0.3s ease;
+            filter: brightness(1.2) contrast(1.1);
+            background: transparent !important;
+            mix-blend-mode: screen;
+        }
+        
+        .company-logo:hover {
+            opacity: 0.85;
+            transform: scale(1.05);
+        }
+    </style>html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comparison Results - MRI Image Quality Comparison</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <div class="d-flex align-items-center">
+                <h5 class="navbar-brand mb-0 d-flex align-items-center">
+                    <i class="fas fa-chart-bar me-2"></i> Comparison Results by
+                </h5>
+                <!-- Company Logo -->
+                <img src="{% static 'images/kaamosWare_logo.png' %}" 
+                     alt="KaamosWare Logo" 
+                     style="height: 70px; max-width: 230px; object-fit: contain; margin-left: 8px;"
+                     class="company-logo">
+            </div>
+            
+            <div class="d-flex align-items-center">
+                <!-- Navigation buttons -->
+                <div class="d-flex">
+                    <span class="navbar-text me-3">
+                        <i class="fas fa-user"></i> {{ user.username }}
+                    </span>
+                    <a href="{% url 'viewer:index' %}" class="btn btn-outline-light btn-sm me-2">
+                        <i class="fas fa-eye"></i> Viewer
+                    </a>
+                    <a href="{% url 'viewer:index' %}" class="btn btn-outline-light btn-sm me-2">
+                        <i class="fas fa-compare"></i> Compare
+                    </a>
+                    <a href="{% url 'viewer:export_comparison_data' %}" class="btn btn-outline-success btn-sm me-2">
+                        <i class="fas fa-download"></i> Export Data
+                    </a>
+                    <a href="/admin/logout/" class="btn btn-outline-light btn-sm">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-3">
+        <div class="row">
+            <!-- Overall Statistics -->
+            <div class="col-md-4">
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h5><i class="fas fa-trophy"></i> Overall Statistics</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-12 mb-3">
+                                <h2 class="text-primary">{{ overall_stats.total_comparisons }}</h2>
+                                <small class="text-muted">Total Comparisons</small>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-6 text-center">
+                                <h4 class="text-info">{{ overall_stats.dataset_1_wins }}</h4>
+                                <small>Dataset 1 Wins</small>
+                                <div class="progress mt-2">
+                                    <div class="progress-bar bg-info" style="width: {{ overall_stats.dataset_1_percentage }}%"></div>
+                                </div>
+                                <small class="text-muted">{{ overall_stats.dataset_1_percentage|floatformat:1 }}%</small>
+                            </div>
+                            <div class="col-6 text-center">
+                                <h4 class="text-success">{{ overall_stats.dataset_2_wins }}</h4>
+                                <small>Dataset 2 Wins</small>
+                                <div class="progress mt-2">
+                                    <div class="progress-bar bg-success" style="width: {{ overall_stats.dataset_2_percentage }}%"></div>
+                                </div>
+                                <small class="text-muted">{{ overall_stats.dataset_2_percentage|floatformat:1 }}%</small>
+                            </div>
+                        </div>
+
+                        <hr>
+                        
+                        {% if overall_stats.dataset_1_percentage > overall_stats.dataset_2_percentage %}
+                            <div class="alert alert-info">
+                                <i class="fas fa-crown"></i> <strong>Dataset 1</strong> wins overall
+                                <br><small>{{ overall_stats.dataset_1_percentage|floatformat:1 }}% vs {{ overall_stats.dataset_2_percentage|floatformat:1 }}%</small>
+                            </div>
+                        {% elif overall_stats.dataset_2_percentage > overall_stats.dataset_1_percentage %}
+                            <div class="alert alert-success">
+                                <i class="fas fa-crown"></i> <strong>Dataset 2</strong> wins overall
+                                <br><small>{{ overall_stats.dataset_2_percentage|floatformat:1 }}% vs {{ overall_stats.dataset_1_percentage|floatformat:1 }}%</small>
+                            </div>
+                        {% else %}
+                            <div class="alert alert-warning">
+                                <i class="fas fa-balance-scale"></i> <strong>Tie!</strong>
+                                <br><small>Both datasets received the same number of wins</small>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="card">
+                    <div class="card-header">
+                        <h6><i class="fas fa-tools"></i> Actions</h6>
+                    </div>
+                    <div class="card-body">
+                        <a href="{% url 'viewer:index' %}" class="btn btn-primary w-100 mb-2">
+                            <i class="fas fa-plus"></i> New Comparison Session
+                        </a>
+                        <a href="{% url 'viewer:export_comparison_data' %}" class="btn btn-success w-100 mb-2">
+                            <i class="fas fa-download"></i> Export Raw Data (JSON)
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sessions and Recent Comparisons -->
+            <div class="col-md-8">
+                <!-- Sessions History -->
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h5><i class="fas fa-history"></i> Comparison Sessions</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if sessions %}
+                            <div class="table-responsive">
+                                <table class="table table-dark table-striped">
+                                    <thead>
+                                        <tr>
+                                            <th>Session ID</th>
+                                            <th>Date</th>
+                                            <th>Status</th>
+                                            <th>Comparisons</th>
+                                            <th>Dataset 1</th>
+                                            <th>Dataset 2</th>
+                                            <th>Winner</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for session in sessions %}
+                                            {% with stats=session.get_statistics %}
+                                            <tr>
+                                                <td>{{ session.id }}</td>
+                                                <td>
+                                                    {% if session.is_completed and session.completed_at %}
+                                                        {{ session.completed_at|date:"d.m.Y H:i" }}
+                                                    {% else %}
+                                                        {{ session.created_at|date:"d.m.Y H:i" }}
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    {% if session.is_completed %}
+                                                        <span class="badge bg-success">Finished</span>
+                                                    {% else %}
+                                                        <span class="badge bg-primary">Ongoing</span>
+                                                        <small class="text-muted d-block">Can continue</small>
+                                                    {% endif %}
+                                                </td>
+                                                <td>{{ stats.total_comparisons }}</td>
+                                                <td>
+                                                    <span class="badge bg-info">{{ stats.dataset_1_wins }}</span>
+                                                    <small>({{ stats.dataset_1_percentage|floatformat:1 }}%)</small>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-success">{{ stats.dataset_2_wins }}</span>
+                                                    <small>({{ stats.dataset_2_percentage|floatformat:1 }}%)</small>
+                                                </td>
+                                                <td>
+                                                    {% if stats.dataset_1_percentage > stats.dataset_2_percentage %}
+                                                        <span class="badge bg-info">Dataset 1</span>
+                                                    {% elif stats.dataset_2_percentage > stats.dataset_1_percentage %}
+                                                        <span class="badge bg-success">Dataset 2</span>
+                                                    {% else %}
+                                                        <span class="badge bg-warning text-dark">Tie</span>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                            {% endwith %}
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="text-center text-muted">
+                                <i class="fas fa-info-circle fa-2x mb-2"></i>
+                                <p>No comparison sessions yet.</p>
+                                <a href="{% url 'viewer:index' %}" class="btn btn-primary">
+                                    <i class="fas fa-play"></i> Start first comparison
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Recent Individual Comparisons -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-list"></i> Recent Comparisons (20 latest)</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if recent_comparisons %}
+                            <div class="table-responsive">
+                                <table class="table table-dark table-striped table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Time</th>
+                                            <th>Anatomy</th>
+                                            <th>Slice</th>
+                                            <th>Winner</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for comp in recent_comparisons %}
+                                        <tr>
+                                            <td>{{ comp.comparison_time|date:"d.m H:i" }}</td>
+                                            <td>{{ comp.anatomy_session.main_category }}/{{ comp.anatomy_session.sub_category }}</td>
+                                            <td>{{ comp.slice_number }}</td>
+                                            <td>
+                                                {% if comp.winner == 1 %}
+                                                    <span class="badge bg-info">Dataset 1</span>
+                                                {% else %}
+                                                    <span class="badge bg-success">Dataset 2</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="text-center text-muted">
+                                <p>No comparisons yet.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

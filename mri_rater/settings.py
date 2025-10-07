@@ -74,9 +74,13 @@ WSGI_APPLICATION = "mri_rater.wsgi.application"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'Rater',
+        'USER': 'postgres',
+        'PASSWORD': 'pohde24',
+        'HOST': 'localhost',
+        'PORT': '5432',
     }
 }
 
@@ -126,6 +130,11 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 # AEC Rater DB directory
 AEC_RATER_DB_ROOT = Path(r'C:\Users\sylisiur\OneDrive - University of Oulu and Oamk\Desktop\AEC Rater DB\AEC Rater DB')
+
+# Authentication settings
+LOGIN_URL = '/admin/login/'
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

@@ -131,12 +131,25 @@ class MedicalImageViewer {
             const data = await response.json();
             
             if (data.success) {
-                this.currentSession = data.session_id;
+                // Create session object with proper structure
+                this.currentSession = {
+                    id: data.session_id,
+                    anatomyName: data.anatomy_name,
+                    totalSlices: data.total_slices
+                };
                 this.imagePairs = data.image_pairs;
+                
+                console.log('Session loaded:', this.currentSession); // Debug log
                 
                 // Update UI
                 document.getElementById('anatomy-name').textContent = data.anatomy_name;
                 document.getElementById('current-anatomy').style.display = 'block';
+                
+                // Hide comparison warning since anatomy is now loaded
+                const comparisonWarning = document.getElementById('comparison-warning');
+                if (comparisonWarning) {
+                    comparisonWarning.style.display = 'none';
+                }
                 
                 this.setupSliceControls();
                 this.setSlice(0);
@@ -148,14 +161,14 @@ class MedicalImageViewer {
                 document.getElementById('controls-panel').style.display = 'block';
                 document.getElementById('navigation-controls').style.display = 'block';
             } else {
-                alert(`Virhe: ${data.error}`);
+                alert(`Error: ${data.error}`);
             }
             
         } catch (error) {
             console.error('Error loading random anatomy:', error);
-            alert(`Virhe ladattaessa anatomiaa: ${error.message}`);
+            alert(`Error loading anatomy: ${error.message}`);
         } finally {
-            randomBtn.innerHTML = '<i class="fas fa-random"></i> Arvo Anatomia';
+            randomBtn.innerHTML = '<i class="fas fa-random"></i> Randomize Anatomy';
             randomBtn.disabled = false;
             this.hideLoading();
         }
@@ -206,8 +219,11 @@ class MedicalImageViewer {
         
         const params = `?wc=${this.windowCenter}&ww=${this.windowWidth}`;
         
-        img1.src = `/api/session/${this.currentSession}/image/1/${currentPair.image_1}/${params}`;
-        img2.src = `/api/session/${this.currentSession}/image/2/${currentPair.image_2}/${params}`;
+        // Get session ID from currentSession object
+        const sessionId = this.currentSession && this.currentSession.id ? this.currentSession.id : this.currentSession;
+        
+        img1.src = `/api/session/${sessionId}/image/1/${currentPair.image_1}/${params}`;
+        img2.src = `/api/session/${sessionId}/image/2/${currentPair.image_2}/${params}`;
         
         // Hide loading when both images are loaded
         let loadedCount = 0;
@@ -308,9 +324,10 @@ class MedicalImageViewer {
             const currentPair = this.imagePairs[this.currentSlice];
             
             // Get pixel values from both images at the same coordinates
+            const sessionId = this.currentSession && this.currentSession.id ? this.currentSession.id : this.currentSession;
             const requests = [
-                fetch(`/api/session/${this.currentSession}/pixel/1/${currentPair.image_1}/?x=${x}&y=${y}`),
-                fetch(`/api/session/${this.currentSession}/pixel/2/${currentPair.image_2}/?x=${x}&y=${y}`)
+                fetch(`/api/session/${sessionId}/pixel/1/${currentPair.image_1}/?x=${x}&y=${y}`),
+                fetch(`/api/session/${sessionId}/pixel/2/${currentPair.image_2}/?x=${x}&y=${y}`)
             ];
             
             const responses = await Promise.all(requests);
@@ -354,7 +371,8 @@ class MedicalImageViewer {
         
         try {
             const currentPair = this.imagePairs[this.currentSlice];
-            const response = await fetch(`/api/session/${this.currentSession}/stats/1/${currentPair.image_1}/`);
+            const sessionId = this.currentSession && this.currentSession.id ? this.currentSession.id : this.currentSession;
+            const response = await fetch(`/api/session/${sessionId}/stats/1/${currentPair.image_1}/`);
             const stats = await response.json();
             
             if (stats.error) {
@@ -403,11 +421,327 @@ class MedicalImageViewer {
         document.getElementById('image1').parentElement.classList.remove('loading');
         document.getElementById('image2').parentElement.classList.remove('loading');
     }
+
+    // Comparison System Methods
+    initComparisonMode() {
+        this.comparisonMode = false;
+        this.comparisonSession = null;
+        this.comparisonStats = {
+            dataset1Wins: 0,
+            dataset2Wins: 0,
+            totalComparisons: 0
+        };
+
+        // Comparison mode toggle
+        const comparisonToggle = document.getElementById('comparison-mode');
+        if (comparisonToggle) {
+            comparisonToggle.addEventListener('change', (e) => {
+                this.toggleComparisonMode(e.target.checked);
+            });
+        }
+
+        // Comparison choice buttons
+        const chooseDataset1 = document.getElementById('choose-dataset1');
+        const chooseDataset2 = document.getElementById('choose-dataset2');
+        
+        if (chooseDataset1) {
+            chooseDataset1.addEventListener('click', () => this.submitComparison(1));
+        }
+        if (chooseDataset2) {
+            chooseDataset2.addEventListener('click', () => this.submitComparison(2));
+        }
+
+        // Next comparison and finish buttons
+        const nextComparison = document.getElementById('next-comparison');
+        const finishComparisons = document.getElementById('finish-comparisons');
+
+        if (nextComparison) {
+            nextComparison.addEventListener('click', () => this.loadRandomAnatomy());
+        }
+        if (finishComparisons) {
+            finishComparisons.addEventListener('click', () => this.finishComparisons());
+        }
+    }
+
+    async toggleComparisonMode(enabled) {
+        this.comparisonMode = enabled;
+        const comparisonControls = document.getElementById('comparison-controls');
+        const comparisonStats = document.getElementById('comparison-stats');
+        const comparisonWarning = document.getElementById('comparison-warning');
+
+        if (enabled) {
+            // Start comparison session
+            if (!this.comparisonSession) {
+                console.log('Starting new comparison session...');
+                await this.startComparisonSession();
+                console.log('Comparison session created:', this.comparisonSession);
+            }
+            comparisonControls.style.display = 'block';
+            comparisonStats.style.display = 'block';
+            
+            // Show/hide warning based on whether anatomy is loaded
+            if (comparisonWarning) {
+                if (!this.currentSession || !this.currentSession.id) {
+                    comparisonWarning.style.display = 'block';
+                } else {
+                    comparisonWarning.style.display = 'none';
+                }
+            }
+            
+            this.updateComparisonStats();
+        } else {
+            comparisonControls.style.display = 'none';
+            comparisonStats.style.display = 'none';
+        }
+    }
+
+    async startComparisonSession() {
+        try {
+            console.log('Creating comparison session...');
+            // Create a real session on the server
+            const response = await fetch('/api/comparison-session/start/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': this.getCsrfToken(),
+                },
+            });
+            
+            console.log('Response status:', response.status);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            
+            const result = await response.json();
+            console.log('Session creation result:', result);
+            
+            if (result.success) {
+                this.comparisonSession = {
+                    id: result.session_id,
+                    startTime: new Date(),
+                    comparisons: []
+                };
+                console.log('Comparison session started:', this.comparisonSession.id);
+            } else {
+                throw new Error(result.error || 'Failed to start session');
+            }
+        } catch (error) {
+            console.error('Error starting comparison session:', error);
+            alert('Error starting comparison session: ' + error.message);
+            // Fallback to local session
+            this.comparisonSession = {
+                id: Date.now(),
+                startTime: new Date(),
+                comparisons: []
+            };
+            console.log('Using fallback session:', this.comparisonSession.id);
+        }
+    }
+
+    async submitComparison(winner) {
+        console.log('submitComparison called with winner:', winner);
+        console.log('currentSession:', this.currentSession);
+        console.log('comparisonMode:', this.comparisonMode);
+        console.log('comparisonSession:', this.comparisonSession);
+        console.log('imagePairs length:', this.imagePairs ? this.imagePairs.length : 'null');
+        
+        if (!this.comparisonMode) {
+            alert('Comparison mode is not active');
+            return;
+        }
+        
+        if (!this.currentSession || !this.currentSession.id) {
+            alert('No active anatomy session. Please select "Randomize Anatomy" first.');
+            return;
+        }
+        
+        if (!this.imagePairs.length || this.currentSlice >= this.imagePairs.length) {
+            alert('No available image pairs for comparison');
+            return;
+        }
+
+        const currentPair = this.imagePairs[this.currentSlice];
+        if (!currentPair) {
+            alert('Image pairs are not ready for comparison');
+            return;
+        }
+        
+        const comparisonData = {
+            sessionId: this.currentSession.id,
+            anatomyName: this.currentSession.anatomyName,
+            sliceNumber: this.currentSlice,
+            image1Path: currentPair.path_1,
+            image2Path: currentPair.path_2,
+            winner: winner,
+            timestamp: new Date()
+        };
+
+        try {
+            // Save comparison to server
+            const response = await fetch('/api/submit-comparison/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': this.getCsrfToken()
+                },
+                body: JSON.stringify({
+                    comparison_session_id: this.comparisonSession ? this.comparisonSession.id : null,
+                    anatomy_session_id: this.currentSession.id,
+                    slice_number: this.currentSlice,
+                    image_1_path: currentPair.path_1,
+                    image_2_path: currentPair.path_2,
+                    winner: winner
+                })
+            });
+            
+            console.log('Sent comparison_session_id:', this.comparisonSession ? this.comparisonSession.id : null);
+
+            const result = await response.json();
+            
+            if (result.success) {
+                // Update session ID if it was created on server
+                if (!this.comparisonSession || !this.comparisonSession.id) {
+                    this.comparisonSession = {
+                        id: result.comparison_session_id,
+                        startTime: new Date(),
+                        comparisons: []
+                    };
+                }
+                
+                // Update local stats
+                this.comparisonSession.comparisons.push(comparisonData);
+                if (winner === 1) {
+                    this.comparisonStats.dataset1Wins++;
+                } else {
+                    this.comparisonStats.dataset2Wins++;
+                }
+                this.comparisonStats.totalComparisons++;
+                
+                this.updateComparisonStats();
+                
+                // Show success message
+                const winnerName = winner === 1 ? 'Datasetti 1' : 'Datasetti 2';
+                this.showTemporaryMessage(`✓ Valinta tallennettu: ${winnerName}`, 'success');
+                
+            } else {
+                throw new Error(result.error || 'Virhe tallentaessa vertailua');
+            }
+        } catch (error) {
+            console.error('Error submitting comparison:', error);
+            alert('Error saving comparison: ' + error.message);
+        }
+    }
+
+    updateComparisonStats() {
+        document.getElementById('dataset1-wins').textContent = this.comparisonStats.dataset1Wins;
+        document.getElementById('dataset2-wins').textContent = this.comparisonStats.dataset2Wins;
+        document.getElementById('total-comparisons').textContent = this.comparisonStats.totalComparisons;
+    }
+
+    async finishComparisons() {
+        if (!this.comparisonSession || this.comparisonStats.totalComparisons === 0) {
+            alert('No comparisons to finish');
+            return;
+        }
+
+        const confirmed = confirm(
+            `Haluatko lopettaa vertailut?\n\n` +
+            `Vertailuja yhteensä: ${this.comparisonStats.totalComparisons}\n` +
+            `Datasetti 1 voitot: ${this.comparisonStats.dataset1Wins}\n` +
+            `Datasetti 2 voitot: ${this.comparisonStats.dataset2Wins}`
+        );
+
+        if (confirmed) {
+            try {
+                // Finish session on server
+                const response = await fetch('/api/finish-session/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': this.getCsrfToken()
+                    },
+                    body: JSON.stringify({
+                        comparison_session_id: this.comparisonSession.id
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    this.showComparisonResults(result.statistics);
+                    this.resetComparison();
+                } else {
+                    throw new Error(result.error || 'Virhe lopettaessa sessiota');
+                }
+            } catch (error) {
+                console.error('Error finishing session:', error);
+                alert('Error finishing session: ' + error.message);
+            }
+        }
+    }
+
+    showComparisonResults(stats) {
+        const winner = stats.dataset_1_wins > stats.dataset_2_wins ? 'Dataset 1' : 
+                      stats.dataset_2_wins > stats.dataset_1_wins ? 'Dataset 2' : 'Tie';
+        
+        alert(
+            `Comparison session completed!\n\n` +
+            `Total comparisons: ${stats.total_comparisons}\n` +
+            `Dataset 1: ${stats.dataset_1_wins} wins (${stats.dataset_1_percentage.toFixed(1)}%)\n` +
+            `Dataset 2: ${stats.dataset_2_wins} wins (${stats.dataset_2_percentage.toFixed(1)}%)\n\n` +
+            `Winner: ${winner}`
+        );
+    }
+
+    resetComparison() {
+        this.comparisonMode = false;
+        this.comparisonSession = null;
+        this.comparisonStats = {
+            dataset1Wins: 0,
+            dataset2Wins: 0,
+            totalComparisons: 0
+        };
+
+        // Reset UI
+        document.getElementById('comparison-mode').checked = false;
+        document.getElementById('comparison-controls').style.display = 'none';
+        document.getElementById('comparison-stats').style.display = 'none';
+        this.updateComparisonStats();
+    }
+
+    showTemporaryMessage(message, type = 'info') {
+        // Create temporary message element
+        const messageEl = document.createElement('div');
+        messageEl.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+        messageEl.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+        messageEl.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(messageEl);
+        
+        // Auto-remove after 3 seconds
+        setTimeout(() => {
+            if (messageEl.parentNode) {
+                messageEl.remove();
+            }
+        }, 3000);
+    }
+
+    getCsrfToken() {
+        const token = document.querySelector('[name=csrfmiddlewaretoken]');
+        return token ? token.value : '';
+    }
 }
 
 // Initialize viewer when DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
     const viewer = new MedicalImageViewer();
+    
+    // Initialize comparison mode
+    viewer.initComparisonMode();
     
     // Show keyboard shortcuts info
     console.log('Medical Image Viewer - Näppäinkomennot:');
@@ -416,4 +750,5 @@ document.addEventListener('DOMContentLoaded', () => {
     console.log('Ctrl+R : Nollaa ikkunointi');
     console.log('Ctrl+A : Automaattinen ikkunointi');
     console.log('Välilyönti : Arvo uusi anatomia');
+    console.log('Vertailutila: Valitse parempi kuva ja tallenna tulos');
 });

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fi">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,31 +14,158 @@
             background-color: #000000 !important;
             color: #ffffff !important;
         }
+        
+        /* Header optimization */
+        header h1 {
+            font-size: 2.5rem !important;
+        }
+        
+        /* Company logo styling */
+        .company-logo {
+            transition: all 0.3s ease;
+            filter: brightness(1.2) contrast(1.1);
+            background: transparent !important;
+            mix-blend-mode: screen; /* Helps with transparency on dark backgrounds */
+        }
+        
+        .company-logo:hover {
+            opacity: 0.85;
+            transform: scale(1.05);
+        }
+        
+        /* Responsive logo */
+        @media (max-width: 768px) {
+            .company-logo {
+                height: 60px !important;
+                max-width: 180px !important;
+            }
+            header h1 {
+                font-size: 1.4rem !important;
+            }
+            header {
+                padding: 0.5rem 1rem !important;
+            }
+        }
     </style>
 </head>
 <body>
     <div class="container-fluid">
-        <header class="row bg-dark text-white p-3">
-            <div class="col">
-                <h1><i class="fas fa-microscope"></i> Lääketieteellisten Kuvien Vertailu</h1>
-                <p class="mb-0">Vertaile lääketieteellisiä kuvia rinnakkain</p>
+        <header class="row bg-dark text-white py-2 px-3 align-items-center">
+            <div class="col-md-8 d-flex align-items-center">
+                <h1 class="mb-0"><i class="fas fa-microscope me-2"></i> Image Grader by</h1>
+                <img src="{% static 'images/kaamosWare_logo.png' %}" 
+                     alt="KaamosWare Logo" 
+                     style="height: 85px; max-width: 280px; object-fit: contain; margin-left: 8px;"
+                     class="company-logo">
+            </div>
+            <div class="col-md-4 d-flex align-items-center justify-content-end">
+                <!-- User Section -->
+                {% if user.is_authenticated %}
+                    <div class="d-flex align-items-center">
+                        <span class="me-3">
+                            <i class="fas fa-user"></i> {{ user.username }}
+                        </span>
+                        <a href="{% url 'viewer:comparison_results' %}" class="btn btn-outline-light btn-sm me-2">
+                            <i class="fas fa-chart-bar"></i> Results
+                        </a>
+                        <a href="/admin/logout/?next=/" class="btn btn-outline-light btn-sm">
+                            <i class="fas fa-sign-out-alt"></i> Log Out
+                        </a>
+                    </div>
+                {% else %}
+                    <div class="d-flex align-items-center">
+                        <span class="text-muted me-3">
+                            <i class="fas fa-info-circle"></i> Comparisons are saved anonymously
+                        </span>
+                        <a href="/admin/login/?next=/" class="btn btn-outline-light btn-sm">
+                            <i class="fas fa-sign-in-alt"></i> Log In
+                        </a>
+                    </div>
+                {% endif %}
             </div>
         </header>
 
         <div class="row mt-3">
             <div class="col-md-3">
                 <div class="card">
-                    <div class="card-header">
-                        <h5><i class="fas fa-dice"></i> Satunnainen Vertailu</h5>
+                    <div class="card-header text-center">
+                        <h4><i class="fas fa-dice"></i> Random Comparison</h4>
                     </div>
                     <div class="card-body">
                         {% if aec_db_exists %}
                         <button id="random-anatomy-btn" class="btn btn-primary btn-lg w-100 mb-3">
-                            <i class="fas fa-random"></i> Arvo Anatomia
+                            <i class="fas fa-random"></i> Randomize Anatomy
                         </button>
-                        <div id="current-anatomy" class="alert alert-info" style="display: none;">
-                            <strong>Nykyinen alue:</strong> <span id="anatomy-name"></span>
+                        
+                        <!-- Comparison Mode Toggle -->
+                        <div class="form-check form-switch mb-3 d-flex justify-content-center">
+                            <input class="form-check-input me-3" type="checkbox" id="comparison-mode" />
+                            <label class="form-check-label" for="comparison-mode">
+                                <i class="fas fa-balance-scale"></i> Comparison mode
+                            </label>
                         </div>
+                        
+                        <!-- Comparison Controls (hidden by default) -->
+                        <div id="comparison-controls" style="display: none;">
+                            <div class="alert alert-warning" id="comparison-warning">
+                                <small>
+                                    <i class="fas fa-exclamation-triangle"></i> 
+                                    <strong>First:</strong> Randomize anatomy from the button above!
+                                </small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Select the diagnostically better image:</label>
+                                <div class="d-grid gap-2">
+                                    <button id="choose-dataset1" class="btn btn-success">
+                                        <i class="fas fa-check"></i> Dataset 1 (Left)
+                                    </button>
+                                    <button id="choose-dataset2" class="btn btn-success">
+                                        <i class="fas fa-check"></i> Dataset 2 (Right)
+                                    </button>
+                                </div>
+                            </div>
+                            <hr>
+                            <button id="next-comparison" class="btn btn-warning w-100 mb-2">
+                                <i class="fas fa-forward"></i> Next Comparison
+                            </button>
+                            <button id="finish-comparisons" class="btn btn-danger w-100">
+                                <i class="fas fa-stop"></i> Finish Session
+                            </button>
+                        </div>
+                        
+                        <div id="current-anatomy" class="alert alert-info" style="display: none;">
+                            <strong>Current area:</strong> <span id="anatomy-name"></span>
+                        </div>
+                        
+                        <!-- Comparison Statistics -->
+                        <div id="comparison-stats" style="display: none;" class="mt-3">
+                            <div class="card bg-secondary">
+                                <div class="card-header">
+                                    <h6><i class="fas fa-chart-bar"></i> Comparison Statistics</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row text-center">
+                                        <div class="col-6">
+                                            <div class="text-info">
+                                                <strong id="dataset1-wins">0</strong>
+                                                <br><small>Dataset 1</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="text-success">
+                                                <strong id="dataset2-wins">0</strong>
+                                                <br><small>Dataset 2</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="mt-2 text-center">
+                                        <small>Total comparisons: <span id="total-comparisons">0</span></small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
                         {% else %}
                         <div class="alert alert-warning">
                             <h6>AEC Rater DB ei löydy</h6>
@@ -50,49 +177,49 @@
 
                 <div class="card mt-3" id="controls-panel" style="display: none;">
                     <div class="card-header">
-                        <h6><i class="fas fa-sliders-h"></i> Kuva-asetukset</h6>
+                        <h6><i class="fas fa-sliders-h"></i> Image Settings</h6>
                     </div>
                     <div class="card-body">
                         <div class="mb-3">
-                            <label for="slice-slider" class="form-label">Leike: <span id="slice-number">1</span>/<span id="total-slices">1</span></label>
+                            <label for="slice-slider" class="form-label">Slice: <span id="slice-number">1</span>/<span id="total-slices">1</span></label>
                             <input type="range" class="form-range" id="slice-slider" min="0" max="0" value="0">
                         </div>
                         
                         <div class="mb-3">
-                            <label for="window-center" class="form-label">Ikkunan keskus:</label>
+                            <label for="window-center" class="form-label">Window Center:</label>
                             <input type="range" class="form-range" id="window-center" min="0" max="10000" value="3500">
                             <span id="wc-value">3500</span>
                         </div>
                         
                         <div class="mb-3">
-                            <label for="window-width" class="form-label">Ikkunan leveys:</label>
+                            <label for="window-width" class="form-label">Window Width:</label>
                             <input type="range" class="form-range" id="window-width" min="100" max="8000" value="3500">
                             <span id="ww-value">3500</span>
                         </div>
                         
                         <div class="mb-2 small text-info">
-                            <i class="fas fa-info-circle"></i> Näytettävä alue: <span id="window-range">1750 - 5250</span> (pikseli arvot)
+                            <i class="fas fa-info-circle"></i> Display range: <span id="window-range">1750 - 5250</span> (pixel values)
                         </div>
                         
                         <button class="btn btn-secondary btn-sm" id="reset-window">
-                            <i class="fas fa-undo"></i> Nollaa ikkunointi
+                            <i class="fas fa-undo"></i> Reset Window
                         </button>
                         
                         <button class="btn btn-info btn-sm ms-2" id="auto-window">
-                            <i class="fas fa-magic"></i> Automaattinen ikkunointi
+                            <i class="fas fa-magic"></i> Auto Window
                         </button>
                         
                         <div class="mt-2">
-                            <small class="text-muted">Esiasetukset:</small><br>
+                            <small class="text-muted">Presets:</small><br>
                             <div class="btn-group btn-group-sm" role="group">
                                 <button class="btn btn-outline-light preset-btn" data-center="2000" data-width="4000">
-                                    <i class="fas fa-brain"></i> Aivo
+                                    <i class="fas fa-brain"></i> Brain
                                 </button>
                                 <button class="btn btn-outline-light preset-btn" data-center="400" data-width="1500">
-                                    <i class="fas fa-bone"></i> Luu
+                                    <i class="fas fa-bone"></i> Bone
                                 </button>
                                 <button class="btn btn-outline-light preset-btn" data-center="40" data-width="350">
-                                    <i class="fas fa-heart"></i> Pehmyt
+                                    <i class="fas fa-heart"></i> Soft Tissue
                                 </button>
                             </div>
                         </div>
@@ -105,17 +232,17 @@
                     <div class="col-md-6">
                         <div class="card">
                             <div class="card-header medical-header-1">
-                                <h6><i class="fas fa-image"></i> Kuva 1 <span id="image1-info"></span></h6>
+                                <h6><i class="fas fa-image"></i> Image 1 <span id="image1-info"></span></h6>
                                 <div class="pixel-info" id="pixel-info-1">
-                                    <small><i class="fas fa-crosshairs"></i> <strong>Kuva 1:</strong> <span id="pixel-value-1">-</span></small>
+                                    <small><i class="fas fa-crosshairs"></i> <strong>Image 1:</strong> <span id="pixel-value-1">-</span></small>
                                 </div>
                             </div>
                             <div class="card-body p-1">
                                 <div class="image-container">
-                                    <img id="image1" class="img-fluid viewer-image" src="" alt="Kuva 1" style="display: none;">
+                                    <img id="image1" class="img-fluid viewer-image" src="" alt="Image 1" style="display: none;">
                                     <div id="placeholder1" class="placeholder-text">
                                         <i class="fas fa-dice fa-3x text-muted"></i>
-                                        <p class="text-muted mt-2">Klikkaa "Arvo Anatomia"</p>
+                                        <p class="text-muted mt-2 fs-5">Click "Randomize Anatomy"</p>
                                     </div>
                                 </div>
                             </div>
@@ -125,17 +252,17 @@
                     <div class="col-md-6">
                         <div class="card">
                             <div class="card-header medical-header-2">
-                                <h6><i class="fas fa-image"></i> Kuva 2 <span id="image2-info"></span></h6>
+                                <h6><i class="fas fa-image"></i> Image 2 <span id="image2-info"></span></h6>
                                 <div class="pixel-info" id="pixel-info-2">
-                                    <small><i class="fas fa-crosshairs"></i> <strong>Kuva 2:</strong> <span id="pixel-value-2">-</span></small>
+                                    <small><i class="fas fa-crosshairs"></i> <strong>Image 2:</strong> <span id="pixel-value-2">-</span></small>
                                 </div>
                             </div>
                             <div class="card-body p-1">
                                 <div class="image-container">
-                                    <img id="image2" class="img-fluid viewer-image" src="" alt="Kuva 2" style="display: none;">
+                                    <img id="image2" class="img-fluid viewer-image" src="" alt="Image 2" style="display: none;">
                                     <div id="placeholder2" class="placeholder-text">
                                         <i class="fas fa-dice fa-3x text-muted"></i>
-                                        <p class="text-muted mt-2">Klikkaa "Arvo Anatomia"</p>
+                                        <p class="text-muted mt-2 fs-5">Click "Randomize Anatomy"</p>
                                     </div>
                                 </div>
                             </div>
@@ -147,16 +274,16 @@
                     <div class="col text-center">
                         <div class="btn-group" role="group">
                             <button class="btn btn-outline-primary" id="first-slice">
-                                <i class="fas fa-fast-backward"></i> Ensimmäinen
+                                <i class="fas fa-fast-backward"></i> First
                             </button>
                             <button class="btn btn-outline-primary" id="prev-slice">
-                                <i class="fas fa-step-backward"></i> Edellinen
+                                <i class="fas fa-step-backward"></i> Previous
                             </button>
                             <button class="btn btn-outline-primary" id="next-slice">
-                                <i class="fas fa-step-forward"></i> Seuraava
+                                <i class="fas fa-step-forward"></i> Next
                             </button>
                             <button class="btn btn-outline-primary" id="last-slice">
-                                <i class="fas fa-fast-forward"></i> Viimeinen
+                                <i class="fas fa-fast-forward"></i> Last
                             </button>
                         </div>
                     </div>
@@ -164,6 +291,9 @@
             </div>
         </div>
     </div>
+
+    <!-- CSRF Token for JavaScript -->
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{% static 'js/viewer.js' %}"></script>

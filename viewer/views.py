@@ -1,7 +1,10 @@
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse, HttpResponse
 from django.conf import settings
-from .models import AnatomySession, ImagePair
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth import authenticate, login
+from django.utils import timezone
+from .models import AnatomySession, ImagePair, ComparisonSession, ImageComparison
 import os
 import json
 from pathlib import Path
@@ -243,5 +246,207 @@ def get_pixel_value(request, session_id, folder_num, filename):
         return JsonResponse({'error': 'Invalid coordinates'}, status=400)
     except AnatomySession.DoesNotExist:
         return JsonResponse({'error': 'Session not found'}, status=404)
+
+
+# Comparison System Views
+
+def submit_comparison(request):
+    """Submit comparison result"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST method required'}, status=405)
+    
+    try:
+        data = json.loads(request.body)
+        
+        # Get or create user (use admin user if not logged in)
+        if request.user.is_authenticated:
+            user = request.user
+        else:
+            from django.contrib.auth.models import User
+            user, created = User.objects.get_or_create(
+                username='anonymous',
+                defaults={'email': 'anonymous@localhost', 'first_name': 'Anonymous'}
+            )
+        
+        # Get or create comparison session
+        comparison_session_id = data.get('comparison_session_id')
+        if comparison_session_id:
+            try:
+                comparison_session = ComparisonSession.objects.get(
+                    id=comparison_session_id,
+                    user=user,
+                    is_completed=False
+                )
+            except ComparisonSession.DoesNotExist:
+                comparison_session = ComparisonSession.objects.create(user=user)
+        else:
+            # Create new session if not provided
+            comparison_session = ComparisonSession.objects.create(user=user)
+        
+        # Get anatomy session
+        anatomy_session = get_object_or_404(
+            AnatomySession, 
+            id=data['anatomy_session_id']
+        )
+        
+        # Create comparison record
+        comparison = ImageComparison.objects.create(
+            comparison_session=comparison_session,
+            anatomy_session=anatomy_session,
+            image_1_path=data['image_1_path'],
+            image_2_path=data['image_2_path'],
+            slice_number=data['slice_number'],
+            winner=data['winner'],
+            notes=data.get('notes', '')
+        )
+        
+        return JsonResponse({
+            'success': True,
+            'comparison_id': comparison.id,
+            'comparison_session_id': comparison_session.id,
+            'message': 'Comparison saved successfully'
+        })
+        
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({
+            'success': False,
+            'error': f'Error saving comparison: {str(e)}'
+        })
+
+
+def start_comparison_session(request):
+    """Start a new comparison session"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST method required'}, status=405)
+    
+    try:
+        # Create new comparison session
+        session = ComparisonSession.objects.create(
+            user=request.user if request.user.is_authenticated else None
+        )
+        
+        return JsonResponse({
+            'success': True,
+            'session_id': session.id,
+            'message': 'Comparison session started'
+        })
+        
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'error': f'Error starting session: {str(e)}'
+        })
+
+
+def finish_comparison_session(request):
+    """Mark comparison session as completed"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST method required'}, status=405)
+    
+    try:
+        data = json.loads(request.body)
+        
+        # Get or create user (use anonymous user if not logged in)
+        if request.user.is_authenticated:
+            user = request.user
+        else:
+            from django.contrib.auth.models import User
+            user, created = User.objects.get_or_create(
+                username='anonymous',
+                defaults={'email': 'anonymous@localhost', 'first_name': 'Anonymous'}
+            )
+        
+        # Get and complete comparison session
+        comparison_session = get_object_or_404(
+            ComparisonSession, 
+            id=data['comparison_session_id'],
+            user=user,
+            is_completed=False
+        )
+        
+        comparison_session.is_completed = True
+        comparison_session.completed_at = timezone.now()
+        comparison_session.save()
+        
+        # Get session statistics
+        stats = comparison_session.get_statistics()
+        
+        return JsonResponse({
+            'success': True,
+            'statistics': stats,
+            'message': 'Comparison session completed'
+        })
+        
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'error': f'Error finishing session: {str(e)}'
+        })
+
+
+@login_required
+def comparison_results(request):
+    """View comparison results and statistics"""
+    # Get all sessions (both completed and in-progress) that have comparisons
+    user_sessions = ComparisonSession.objects.filter(
+        user=request.user,
+        imagecomparison__isnull=False
+    ).distinct().order_by('-created_at')
+    
+    # Overall statistics
+    all_comparisons = ImageComparison.objects.filter(
+        comparison_session__user=request.user
+    )
+    
+    total_comparisons = all_comparisons.count()
+    dataset_1_wins = all_comparisons.filter(winner=1).count()
+    dataset_2_wins = all_comparisons.filter(winner=2).count()
+    
+    overall_stats = {
+        'total_comparisons': total_comparisons,
+        'dataset_1_wins': dataset_1_wins,
+        'dataset_2_wins': dataset_2_wins,
+        'dataset_1_percentage': (dataset_1_wins / total_comparisons * 100) if total_comparisons > 0 else 0,
+        'dataset_2_percentage': (dataset_2_wins / total_comparisons * 100) if total_comparisons > 0 else 0,
+    }
+    
+    context = {
+        'sessions': user_sessions,
+        'overall_stats': overall_stats,
+        'recent_comparisons': all_comparisons.order_by('-comparison_time')[:20]
+    }
+    
+    return render(request, 'viewer/results.html', context)
+
+
+@login_required
+def export_comparison_data(request):
+    """Export comparison data as JSON"""
+    user_comparisons = ImageComparison.objects.filter(
+        comparison_session__user=request.user
+    ).select_related('anatomy_session', 'comparison_session')
+    
+    export_data = []
+    for comp in user_comparisons:
+        export_data.append({
+            'comparison_id': comp.id,
+            'session_id': comp.comparison_session.id,
+            'anatomy': f"{comp.anatomy_session.main_category}/{comp.anatomy_session.sub_category}",
+            'slice_number': comp.slice_number,
+            'image_1_path': comp.image_1_path,
+            'image_2_path': comp.image_2_path,
+            'winner': comp.winner,
+            'winner_name': 'Dataset 1' if comp.winner == 1 else 'Dataset 2',
+            'comparison_time': comp.comparison_time.isoformat(),
+            'notes': comp.notes
+        })
+    
+    response = JsonResponse({
+        'user': request.user.username,
+        'export_time': timezone.now().isoformat(),
+        'total_comparisons': len(export_data),
+        'comparisons': export_data
+    }, json_dumps_params={'indent': 2})
+    
+    response['Content-Disposition'] = f'attachment; filename="comparison_data_{request.user.username}.json"'
+    return response
