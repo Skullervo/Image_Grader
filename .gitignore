@@ -71,3 +71,24 @@ coverage.xml
 *.cover
 .hypothesis/
 .pytest_cache/
+
+# Project specific - Docker and user data
+docker_data/
+docker_db/
+docker_static/
+staticfiles/
+
+# User data directories (contains private medical data)
+AEC*Rater*DB/
+sample_data/VA/*/
+!sample_data/README.md
+
+# Secrets and config
+.env
+!.env.example
+
+# Analysis scripts (may contain sensitive paths)
+analyze_*.py
+find_global_minmax.py
+check_hu.py
+create_placeholder_logo.py

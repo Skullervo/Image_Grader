@@ -573,6 +573,13 @@ class MedicalImageViewer {
             
             console.log('Response status:', response.status);
             
+            // Handle authentication errors
+            if (response.status === 401 || response.status === 403) {
+                alert('Sinun täytyy kirjautua sisään aloittaaksesi vertailut. Sinut ohjataan kirjautumissivulle.');
+                window.location.href = '/accounts/login/';
+                return;
+            }
+            
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText}`);
             }
@@ -592,8 +599,16 @@ class MedicalImageViewer {
             }
         } catch (error) {
             console.error('Error starting comparison session:', error);
+            
+            // Check if it's an authentication error
+            if (error.message.includes('authentication') || error.message.includes('login')) {
+                alert('Kirjautuminen vaaditaan. Sinut ohjataan kirjautumissivulle.');
+                window.location.href = '/accounts/login/';
+                return;
+            }
+            
             alert('Error starting comparison session: ' + error.message);
-            // Fallback to local session
+            // Fallback to local session only if not authentication error
             this.comparisonSession = {
                 id: Date.now(),
                 startTime: new Date(),
@@ -659,6 +674,13 @@ class MedicalImageViewer {
                 })
             });
             
+            // Handle authentication errors
+            if (response.status === 401 || response.status === 403) {
+                alert('Sinun täytyy kirjautua sisään tallentaaksesi vertailuja. Sinut ohjataan kirjautumissivulle.');
+                window.location.href = '/accounts/login/';
+                return;
+            }
+            
             console.log('Sent comparison_session_id:', this.comparisonSession ? this.comparisonSession.id : null);
 
             const result = await response.json();
@@ -693,7 +715,14 @@ class MedicalImageViewer {
             }
         } catch (error) {
             console.error('Error submitting comparison:', error);
-            alert('Error saving comparison: ' + error.message);
+            
+            // Check if it's an authentication error
+            if (error.message.includes('authentication') || error.message.includes('login')) {
+                alert('Kirjautuminen vaaditaan. Sinut ohjataan kirjautumissivulle.');
+                window.location.href = '/accounts/login/';
+            } else {
+                alert('Virhe tallentaessa vertailua: ' + error.message);
+            }
         }
     }
 

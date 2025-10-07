@@ -3,8 +3,10 @@ from django.http import JsonResponse, HttpResponse
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import authenticate, login
+from django.contrib import messages
 from django.utils import timezone
 from .models import AnatomySession, ImagePair, ComparisonSession, ImageComparison
+from .forms import CustomUserCreationForm
 import os
 import json
 from pathlib import Path
@@ -281,23 +283,17 @@ def get_pixel_value(request, session_id, folder_num, filename):
 
 # Comparison System Views
 
+@login_required
 def submit_comparison(request):
-    """Submit comparison result"""
+    """Submit comparison result - requires user authentication"""
     if request.method != 'POST':
         return JsonResponse({'error': 'POST method required'}, status=405)
     
     try:
         data = json.loads(request.body)
         
-        # Get or create user (use admin user if not logged in)
-        if request.user.is_authenticated:
-            user = request.user
-        else:
-            from django.contrib.auth.models import User
-            user, created = User.objects.get_or_create(
-                username='anonymous',
-                defaults={'email': 'anonymous@localhost', 'first_name': 'Anonymous'}
-            )
+        # User must be authenticated
+        user = request.user
         
         # Get or create comparison session
         comparison_session_id = data.get('comparison_session_id')
@@ -345,16 +341,15 @@ def submit_comparison(request):
         })
 
 
+@login_required
 def start_comparison_session(request):
-    """Start a new comparison session"""
+    """Start a new comparison session - requires authentication"""
     if request.method != 'POST':
         return JsonResponse({'error': 'POST method required'}, status=405)
     
     try:
-        # Create new comparison session
-        session = ComparisonSession.objects.create(
-            user=request.user if request.user.is_authenticated else None
-        )
+        # Create new comparison session for authenticated user
+        session = ComparisonSession.objects.create(user=request.user)
         
         return JsonResponse({
             'success': True,
@@ -369,29 +364,20 @@ def start_comparison_session(request):
         })
 
 
+@login_required
 def finish_comparison_session(request):
-    """Mark comparison session as completed"""
+    """Mark comparison session as completed - requires authentication"""
     if request.method != 'POST':
         return JsonResponse({'error': 'POST method required'}, status=405)
     
     try:
         data = json.loads(request.body)
         
-        # Get or create user (use anonymous user if not logged in)
-        if request.user.is_authenticated:
-            user = request.user
-        else:
-            from django.contrib.auth.models import User
-            user, created = User.objects.get_or_create(
-                username='anonymous',
-                defaults={'email': 'anonymous@localhost', 'first_name': 'Anonymous'}
-            )
-        
-        # Get and complete comparison session
+        # Get and complete comparison session for authenticated user
         comparison_session = get_object_or_404(
             ComparisonSession, 
             id=data['comparison_session_id'],
-            user=user,
+            user=request.user,
             is_completed=False
         )
         
@@ -481,3 +467,33 @@ def export_comparison_data(request):
     
     response['Content-Disposition'] = f'attachment; filename="comparison_data_{request.user.username}.json"'
     return response
+
+
+def register(request):
+    """User registration view"""
+    if request.method == 'POST':
+        form = CustomUserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            messages.success(request, f'Account created for {user.username}! You can now log in.')
+            return redirect('viewer:login')
+    else:
+        form = CustomUserCreationForm()
+    
+    return render(request, 'registration/register.html', {'form': form})
+
+
+def custom_login_view(request):
+    """Custom login view with registration link"""
+    if request.method == 'POST':
+        username = request.POST['username']
+        password = request.POST['password']
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            login(request, user)
+            messages.success(request, f'Welcome back, {user.username}!')
+            return redirect('viewer:index')
+        else:
+            messages.error(request, 'Invalid username or password.')
+    
+    return render(request, 'registration/login.html')

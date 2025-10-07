@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,12 +21,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-$88x&z#6nv*dn8hfsm!y-!bhf$x293=37qs1en@%8jzm*#7xko"
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', "django-insecure-$88x&z#6nv*dn8hfsm!y-!bhf$x293=37qs1en@%8jzm*#7xko")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() == 'true'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 
 # Application definition
@@ -73,16 +74,32 @@ WSGI_APPLICATION = "mri_rater.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'Rater',
-        'USER': 'postgres',
-        'PASSWORD': 'pohde24',
-        'HOST': 'localhost',
-        'PORT': '5432',
+# Support multiple database configurations
+DATABASE_URL = os.environ.get('DATABASE_URL')
+
+if DATABASE_URL and DATABASE_URL.startswith('sqlite'):
+    # SQLite configuration for Docker
+    db_path = DATABASE_URL.replace('sqlite:///', '')
+    # Ensure directory exists
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': db_path,
+        }
     }
-}
+else:
+    # Default PostgreSQL configuration
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ.get('DB_NAME', 'Rater'),
+            'USER': os.environ.get('DB_USER', 'postgres'),
+            'PASSWORD': os.environ.get('DB_PASSWORD', 'pohde24'),
+            'HOST': os.environ.get('DB_HOST', 'localhost'),
+            'PORT': os.environ.get('DB_PORT', '5432'),
+        }
+    }
 
 
 # Password validation
@@ -123,13 +140,28 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Media files
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# AEC Rater DB directory
-AEC_RATER_DB_ROOT = Path(r'C:\Users\sylisiur\OneDrive - University of Oulu and Oamk\Desktop\AEC Rater DB\AEC Rater DB')
+# AEC Rater DB directory - configurable via environment variable
+import os
+AEC_RATER_DB_ROOT = Path(os.environ.get('AEC_RATER_DB_PATH', BASE_DIR / 'sample_data'))
+
+# Ensure the directory exists or create a default structure
+if not AEC_RATER_DB_ROOT.exists():
+    print(f"⚠️  AEC Rater DB not found at: {AEC_RATER_DB_ROOT}")
+    print("📁 You can set the path using environment variable: AEC_RATER_DB_PATH")
+    print("🐳 For Docker: -v /your/data/path:/app/data -e AEC_RATER_DB_PATH=/app/data")
+    
+    # Create sample structure for demonstration
+    sample_path = BASE_DIR / 'sample_data' / 'VA'
+    sample_path.mkdir(parents=True, exist_ok=True)
+    print(f"📋 Created sample structure at: {sample_path}")
+else:
+    print(f"✅ AEC Rater DB found at: {AEC_RATER_DB_ROOT}")
 
 # Authentication settings
 LOGIN_URL = '/admin/login/'

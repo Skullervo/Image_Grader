@@ -1,9 +1,15 @@
 from django.urls import path
+from django.contrib.auth import views as auth_views
 from . import views
 
 app_name = 'viewer'
 
 urlpatterns = [
+    # Authentication
+    path('register/', views.register, name='register'),
+    path('login/', views.custom_login_view, name='login'),
+    path('logout/', auth_views.LogoutView.as_view(next_page='/'), name='logout'),
+    
     # Main viewer with integrated comparison
     path('', views.index, name='index'),
     path('api/random-anatomy/', views.get_random_anatomy, name='get_random_anatomy'),
