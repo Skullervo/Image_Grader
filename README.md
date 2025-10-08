@@ -26,9 +26,10 @@ A web-based platform for comparing medical image quality, specifically designed 
 
 **Linux/Mac:**
 1. Download and extract the application
-2. Run `chmod +x setup.sh && ./setup.sh`
-3. Follow the prompts to set your DICOM data path
-4. Open http://localhost:8000
+2. Run `chmod +x setup.sh && ./setup.sh` (Docker)
+3. **OR** for Python setup: `chmod +x setup-python.sh && ./setup-python.sh`
+4. Follow the prompts to set your DICOM data path
+5. Open http://localhost:8000
 
 ### Option 2: Manual Docker Setup
 
@@ -85,13 +86,53 @@ your-dicom-data/
 - **[Docker Setup Guide](DOCKER.md)** - Complete deployment instructions
 - **[Sample Data Structure](sample_data/README.md)** - Data organization requirements
 
+### Option 3: Python Development Setup (Linux/Mac)
+
+For users who prefer Python virtual environment over Docker:
+
+```bash
+# 1. Clone repository
+git clone https://github.com/Skullervo/Medical-Image-Grader.git
+cd Medical-Image-Grader
+
+# 2. Create and activate virtual environment
+python3 -m venv .venv
+source .venv/bin/activate  # Linux/Mac
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Create environment configuration
+cp .env.example .env
+
+# 5. Edit .env file to set your DICOM data path:
+nano .env
+# Set: DICOM_DATA_PATH=/path/to/your/dicom/data
+
+# 6. Initialize database
+python manage.py migrate
+
+# 7. Create admin user (optional)
+python manage.py createsuperuser
+
+# 8. Run development server
+python manage.py runserver 0.0.0.0:8000
+
+# Access at http://localhost:8000
+```
+
+**Requirements:**
+- Python 3.8+ (recommended 3.12)
+- pip package manager
+- Virtual environment support
+
 ## 🔧 Development
 
 For development setup:
 ```bash
 # Clone repository
-git clone <repository-url>
-cd medical-image-rater
+git clone https://github.com/Skullervo/Medical-Image-Grader.git
+cd Medical-Image-Grader
 
 # Install dependencies
 pip install -r requirements.txt
