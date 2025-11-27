@@ -24,12 +24,14 @@ A web-based platform for comparing medical image quality, specifically designed 
 3. Follow the prompts to set your DICOM data path
 4. Open http://localhost:8000
 
-**Linux/Mac:**
+**Linux/Mac/WSL:**
 1. Download and extract the application
-2. Run `chmod +x setup.sh && ./setup.sh` (Docker)
-3. **OR** for Python setup: `chmod +x setup-python.sh && ./setup-python.sh`
+2. **Docker setup**: `chmod +x setup.sh && ./setup.sh`
+3. **OR Python setup**: `chmod +x setup-python.sh && ./setup-python.sh`
 4. Follow the prompts to set your DICOM data path
 5. Open http://localhost:8000
+
+> 💡 **WSL Note**: For better performance, consider copying DICOM data to WSL filesystem instead of using `/mnt/c/` paths
 
 ### Option 2: Manual Docker Setup
 
@@ -72,7 +74,20 @@ your-dicom-data/
 
 > ⚠️ **Change the default password in production!**
 
-## 🛠️ Technical Details
+## � WSL Performance Tips
+
+When running on Windows Subsystem for Linux (WSL):
+
+- **Fast setup**: Use `setup-python.sh` for automatic installation
+- **Performance**: Copy DICOM data to WSL filesystem for better speed:
+  ```bash
+  cp -r "/mnt/c/path/to/dicom/data" ~/medical_data/
+  export AEC_RATER_DB_PATH="~/medical_data/AEC Rater DB"
+  ```
+- **WSL2**: Ensure you're using WSL2 for optimal performance
+- **Cross-platform**: Access same data from both Windows and WSL
+
+## �🛠️ Technical Details
 
 - **Backend**: Django 5.2 with Python 3.12
 - **Frontend**: Bootstrap 5 with responsive design
@@ -86,7 +101,7 @@ your-dicom-data/
 - **[Docker Setup Guide](DOCKER.md)** - Complete deployment instructions
 - **[Sample Data Structure](sample_data/README.md)** - Data organization requirements
 
-### Option 3: Python Development Setup (Linux/Mac)
+### Option 3: Python Development Setup (Linux/Mac/WSL)
 
 For users who prefer Python virtual environment over Docker:
 
@@ -159,12 +174,52 @@ python manage.py runserver
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
+## 🔧 Troubleshooting
+
+### Common Issues
+
+**Static files not loading (CSS/JS missing):**
+- Ensure `DJANGO_DEBUG=True` in docker-compose.yml for development
+- Check that static files are properly mapped in Docker volumes
+- Verify web browser can access http://localhost:8000/static/css/style.css
+
+**WSL Setup Issues:**
+- **Path errors**: Use proper WSL paths like `/home/username/data` instead of `/mnt/c/`
+- **Permission errors**: Ensure script has execute permissions: `chmod +x setup-wsl.sh`
+- **Environment variables**: If paths contain spaces, use quotes: `AEC_RATER_DB_PATH="/path/with spaces"`
+
+**Docker Problems:**
+- **Port conflicts**: Stop other services using port 8000: `docker stop $(docker ps -q)`
+- **Build failures**: Clear Docker cache: `docker system prune -a`
+- **Volume permissions**: On Linux, ensure proper file ownership: `sudo chown -R $USER:$USER /path/to/data`
+
+**DICOM Data Issues:**
+- Verify directory structure matches expected format (VA/H/J/1/, VA/H/J/2/, etc.)
+- Check file permissions allow reading DICOM files
+- Test with sample data first before using production data
+
+### Fresh Installation Test
+To verify your setup works correctly:
+```bash
+# Clone to temporary location
+git clone https://github.com/Skullervo/Medical-Image-Grader.git test-install
+cd test-install
+
+# Run setup (choose appropriate script)
+./setup-wsl.sh    # For WSL/Linux
+./setup.sh        # For native Linux/Mac  
+setup.bat         # For Windows
+
+# Should open working application at http://localhost:8000
+```
+
 ## 🆘 Support
 
 For issues and questions:
 1. Check the [Docker Setup Guide](DOCKER.md)
-2. Review the sample data structure
-3. Create an issue in the repository
+2. Review the troubleshooting section above
+3. Review the sample data structure
+4. Create an issue in the repository
 
 ---
 

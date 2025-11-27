@@ -1,6 +1,7 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
+from . import smart_views
 
 app_name = 'viewer'
 
@@ -26,4 +27,10 @@ urlpatterns = [
     # Results and export (if needed separately)
     path('results/', views.comparison_results, name='comparison_results'),
     path('export/', views.export_comparison_data, name='export_comparison_data'),
+    
+    # Smart comparison system
+    path('smart/', smart_views.smart_comparison_view, name='smart_comparison'),
+    path('smart/next-pair/', smart_views.get_next_comparison_pair, name='get_next_comparison_pair'),
+    path('smart/record-comparison/', smart_views.record_smart_comparison, name='record_smart_comparison'),
+    path('smart/ranking/', smart_views.get_smart_ranking, name='get_smart_ranking'),
 ]

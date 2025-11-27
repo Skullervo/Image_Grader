@@ -63,6 +63,7 @@ def get_anatomy_images(request, session_id):
         
         return JsonResponse({
             'success': True,
+            'session_id': session.id,
             'anatomy_name': f"{session.main_category}/{session.sub_category}",
             'image_pairs': image_pairs,
             'total_slices': len(image_pairs)
@@ -149,8 +150,25 @@ def get_image(request, session_id, folder_num, filename):
                 p1 = np.percentile(pixel_array, 1)
                 p99 = np.percentile(pixel_array, 99)
                 
+                # Avoid division by zero
+                if p99 == p1:
+                    # Use full range if percentiles are the same
+                    p1 = np.min(pixel_array)
+                    p99 = np.max(pixel_array)
+                    
+                    # If still the same, create a small range
+                    if p99 == p1:
+                        p1 = p99 - 1
+                
                 pixel_array = np.clip(pixel_array, p1, p99)
-                pixel_array = ((pixel_array - p1) / (p99 - p1) * 255).astype(np.uint8)
+                
+                # Safe division check
+                range_val = p99 - p1
+                if range_val != 0:
+                    pixel_array = ((pixel_array - p1) / range_val * 255).astype(np.uint8)
+                else:
+                    # Fallback: set all pixels to middle gray
+                    pixel_array = np.full_like(pixel_array, 128, dtype=np.uint8)
             
             # Convert to PIL Image
             image = Image.fromarray(pixel_array, mode='L')

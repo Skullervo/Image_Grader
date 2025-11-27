@@ -12,6 +12,10 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -80,12 +84,20 @@ DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL and DATABASE_URL.startswith('sqlite'):
     # SQLite configuration for Docker
     db_path = DATABASE_URL.replace('sqlite:///', '')
+    
+    # If path is relative, make it relative to BASE_DIR
+    if not os.path.isabs(db_path):
+        db_path = BASE_DIR / db_path
+    else:
+        db_path = Path(db_path)
+    
     # Ensure directory exists
-    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': db_path,
+            'NAME': str(db_path),
         }
     }
 else:

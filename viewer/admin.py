@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import AnatomySession, ImagePair, ComparisonSession, ImageComparison
+from .models import AnatomySession, ImagePair, ComparisonSession, ImageComparison, SmartComparison, ComparisonProgress
 
 
 @admin.register(AnatomySession)
@@ -38,3 +38,19 @@ class ImageComparisonAdmin(admin.ModelAdmin):
     
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('comparison_session__user', 'anatomy_session')
+
+
+@admin.register(SmartComparison)
+class SmartComparisonAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user', 'anatomy_type', 'winner_image_id', 'loser_image_id', 'is_inferred', 'created_at']
+    list_filter = ['is_inferred', 'anatomy_type', 'created_at']
+    search_fields = ['user__username', 'winner_image_id', 'loser_image_id']
+    readonly_fields = ['created_at']
+
+
+@admin.register(ComparisonProgress)
+class ComparisonProgressAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user', 'anatomy_type', 'direct_comparisons_made', 'inferred_comparisons', 'completion_percentage']
+    list_filter = ['anatomy_type', 'last_updated']
+    search_fields = ['user__username']
+    readonly_fields = ['last_updated']

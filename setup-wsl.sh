@@ -83,14 +83,14 @@ if [ ! -f .env ]; then
     read -p "Press Enter when you have configured .env file..."
 fi
 
-# Check if DICOM_DATA_PATH is still default
-if grep -q "DICOM_DATA_PATH=./sample_data" .env; then
+# Check if AEC_RATER_DB_PATH is still default
+if grep -q "AEC_RATER_DB_PATH=./sample_data" .env; then
     echo "⚠️  WARNING: You are using sample data path!"
-    echo "   Current setting: DICOM_DATA_PATH=./sample_data"
+    echo "   Current setting: AEC_RATER_DB_PATH=./sample_data"
     echo ""
     if [ "$WSL_ENV" = true ]; then
         echo "   For WSL, use Windows paths like:"
-        echo "   DICOM_DATA_PATH=/mnt/c/Users/YourName/Documents/DICOM_Data"
+        echo "   AEC_RATER_DB_PATH=/mnt/c/Users/YourName/Documents/DICOM_Data"
     fi
     echo ""
     read -p "Continue with sample data? (y/N): " -n 1 -r
@@ -107,11 +107,13 @@ mkdir -p docker_data/db docker_data/static
 
 # Load environment variables
 echo "🔧 Loading configuration..."
-export $(cat .env | grep -v '^#' | xargs)
+set -a
+source .env
+set +a
 
 # Check if data directory exists (handle WSL paths)
-if [ ! -d "$DICOM_DATA_PATH" ]; then
-    echo "❌ ERROR: DICOM data directory not found: $DICOM_DATA_PATH"
+if [ ! -d "$AEC_RATER_DB_PATH" ]; then
+    echo "❌ ERROR: DICOM data directory not found: $AEC_RATER_DB_PATH"
     echo ""
     if [ "$WSL_ENV" = true ]; then
         echo "💡 WSL Troubleshooting:"
@@ -121,11 +123,11 @@ if [ ! -d "$DICOM_DATA_PATH" ]; then
         echo "   - You can access this in Windows Explorer at: \\\\wsl\$\\Ubuntu\\home\\username\\project"
     fi
     echo ""
-    echo "Please check your .env file and ensure the DICOM_DATA_PATH points to a valid directory."
+    echo "Please check your .env file and ensure the AEC_RATER_DB_PATH points to a valid directory."
     exit 1
 fi
 
-echo "✅ Data directory found: $DICOM_DATA_PATH"
+echo "✅ Data directory found: $AEC_RATER_DB_PATH"
 
 # Build and start
 echo "🐳 Building Docker image..."

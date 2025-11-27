@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Älykäs Vertailu - Medical Image Rater</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Use same dark theme as main viewer */
+        html, body, .container-fluid {
+            background-color: #000000 !important;
+            color: #ffffff !important;
+        }
+        
+        .smart-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+        }
+        
+        .progress-card {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: white;
+        }
+        
+        .btn-smart {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Header -->
+        <header class="row bg-dark text-white py-2 px-3 align-items-center">
+            <div class="col-md-8 d-flex align-items-center">
+                <a href="{% url 'viewer:index' %}" class="text-white text-decoration-none d-flex align-items-center">
+                    <h1 class="mb-0"><i class="fas fa-microscope me-2"></i> Image Grader by</h1>
+                </a>
+                <img src="{% static 'images/kaamosWare_logo.png' %}" 
+                     alt="KaamosWare Logo" 
+                     style="height: 85px; max-width: 280px; object-fit: contain; margin-left: 8px;"
+                     class="company-logo">
+            </div>
+            <div class="col-md-4 d-flex align-items-center justify-content-end">
+                {% if user.is_authenticated %}
+                    <span class="me-3">
+                        <i class="fas fa-user"></i> {{ user.get_full_name|default:user.username }}
+                    </span>
+                    <a href="{% url 'viewer:index' %}" class="btn btn-outline-light btn-sm">
+                        <i class="fas fa-arrow-left"></i> Takaisin
+                    </a>
+                {% endif %}
+            </div>
+        </header>
+
+        <div class="row mt-3">
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-header text-center">
+                        <h4><i class="fas fa-brain"></i> Älykäs Vertailu</h4>
+                    </div>
+                    <div class="card-body">
+                        <!-- Progress Info -->
+                        <div class="mb-3">
+                            <h6><i class="fas fa-chart-line"></i> Edistyminen</h6>
+                            <div class="progress mb-2">
+                                <div class="progress-bar bg-success" role="progressbar" 
+                                     style="width: {{ progress.completion_percentage }}%">
+                                </div>
+                            </div>
+                            <small class="text-muted">{{ progress.completion_percentage|floatformat:1 }}% valmis</small>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <strong>Suorat:</strong> {{ progress.direct_comparisons_made }}<br>
+                            <strong>Päätellyt:</strong> {{ progress.inferred_comparisons }}<br>
+                            <strong>Jäljellä:</strong> <span id="remaining-count">{{ remaining_pairs }}</span>
+                        </div>
+                        
+                        {% if has_more_comparisons %}
+                            <button id="get-next-pair" class="btn btn-primary w-100 mb-3">
+                                <i class="fas fa-forward"></i> Seuraava vertailupari
+                            </button>
+                            
+                            <!-- Smart Comparison Controls -->
+                            <div id="smart-comparison-controls" style="display: none;">
+                                <div class="alert alert-info">
+                                    <small>
+                                        <i class="fas fa-lightbulb"></i> 
+                                        Valitse <strong>laadukkaampi</strong> kuva!
+                                    </small>
+                                </div>
+                                
+                                <div class="d-grid gap-2 mb-3">
+                                    <button id="choose-image1" class="btn btn-success" disabled>
+                                        <i class="fas fa-check"></i> Kuva A (Vasen)
+                                    </button>
+                                    <button id="choose-image2" class="btn btn-success" disabled>
+                                        <i class="fas fa-check"></i> Kuva B (Oikea)
+                                    </button>
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="alert alert-success text-center">
+                                <i class="fas fa-trophy"></i><br>
+                                <strong>Kaikki vertailut tehty!</strong><br>
+                                <small>Automaattinen päättely selvitti loput</small>
+                            </div>
+                        {% endif %}
+                        
+                        <hr>
+                        
+                        <!-- Current Ranking -->
+                        <h6><i class="fas fa-trophy"></i> Järjestys</h6>
+                        <div id="ranking-display" style="max-height: 300px; overflow-y: auto;">
+                            {% for item in current_ranking %}
+                                <div class="small border-bottom py-1">
+                                    <strong>{{ forloop.counter }}.</strong> {{ item.image_id }}
+                                    <div class="text-muted">
+                                        {% if item.net_score > 0 %}
+                                            <span class="text-success">+{{ item.net_score }}</span>
+                                        {% elif item.net_score < 0 %}
+                                            <span class="text-danger">{{ item.net_score }}</span>
+                                        {% else %}
+                                            <span class="text-muted">0</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% empty %}
+                                <p class="text-muted small">Ei vielä tuloksia</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Same controls as main viewer -->
+                <div class="card mt-3" id="controls-panel" style="display: none;">
+                    <div class="card-header">
+                        <h6><i class="fas fa-sliders-h"></i> Image Settings</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="slice-slider" class="form-label">Slice: <span id="slice-number">1</span>/<span id="total-slices">1</span></label>
+                            <input type="range" class="form-range" id="slice-slider" min="0" max="0" value="0">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="window-center" class="form-label">Window Center (HU):</label>
+                            <input type="range" class="form-range" id="window-center" min="-1000" max="3000" value="1000">
+                            <span id="wc-value">1000</span>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="window-width" class="form-label">Window Width (HU):</label>
+                            <input type="range" class="form-range" id="window-width" min="100" max="4000" value="3000">
+                            <span id="ww-value">3000</span>
+                        </div>
+                        
+                        <div class="mb-2 small text-info">
+                            <i class="fas fa-info-circle"></i> Display range: <span id="window-range">-500 - 2500 HU</span>
+                        </div>
+                        
+                        <button class="btn btn-secondary btn-sm" id="reset-window">
+                            <i class="fas fa-undo"></i> Reset Window
+                        </button>
+                        
+                        <button class="btn btn-info btn-sm ms-2" id="auto-window">
+                            <i class="fas fa-magic"></i> Auto Window
+                        </button>
+                        
+                        <div class="mt-2">
+                            <small class="text-muted">HU Presets:</small><br>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button class="btn btn-outline-light preset-btn" data-center="0" data-width="1000">
+                                    <i class="fas fa-brain"></i> Brain
+                                </button>
+                                <button class="btn btn-outline-light preset-btn" data-center="400" data-width="1500">
+                                    <i class="fas fa-bone"></i> Bone
+                                </button>
+                                <button class="btn btn-outline-light preset-btn" data-center="40" data-width="350">
+                                    <i class="fas fa-heart"></i> Soft Tissue
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-9">
+                <!-- Same image display as main viewer -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header medical-header-1">
+                                <h6><i class="fas fa-image"></i> Kuva A <span id="image1-info"></span></h6>
+                                <div class="pixel-info" id="pixel-info-1">
+                                    <small><i class="fas fa-crosshairs"></i> <strong>Kuva A:</strong> <span id="pixel-value-1">-</span></small>
+                                </div>
+                            </div>
+                            <div class="card-body p-1">
+                                <div class="image-container">
+                                    <img id="image1" class="img-fluid viewer-image" src="" alt="Image 1" style="display: none;">
+                                    <div id="placeholder1" class="placeholder-text">
+                                        <i class="fas fa-brain fa-3x text-muted"></i>
+                                        <p class="text-muted mt-2 fs-5">Paina "Seuraava vertailupari"</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header medical-header-2">
+                                <h6><i class="fas fa-image"></i> Kuva B <span id="image2-info"></span></h6>
+                                <div class="pixel-info" id="pixel-info-2">
+                                    <small><i class="fas fa-crosshairs"></i> <strong>Kuva B:</strong> <span id="pixel-value-2">-</span></small>
+                                </div>
+                            </div>
+                            <div class="card-body p-1">
+                                <div class="image-container">
+                                    <img id="image2" class="img-fluid viewer-image" src="" alt="Image 2" style="display: none;">
+                                    <div id="placeholder2" class="placeholder-text">
+                                        <i class="fas fa-brain fa-3x text-muted"></i>
+                                        <p class="text-muted mt-2 fs-5">Paina "Seuraava vertailupari"</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-3" id="navigation-controls" style="display: none;">
+                    <div class="col text-center">
+                        <div class="btn-group" role="group">
+                            <button class="btn btn-outline-primary" id="first-slice">
+                                <i class="fas fa-fast-backward"></i> First
+                            </button>
+                            <button class="btn btn-outline-primary" id="prev-slice">
+                                <i class="fas fa-step-backward"></i> Previous
+                            </button>
+                            <button class="btn btn-outline-primary" id="next-slice">
+                                <i class="fas fa-step-forward"></i> Next
+                            </button>
+                            <button class="btn btn-outline-primary" id="last-slice">
+                                <i class="fas fa-fast-forward"></i> Last
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notifications for smart comparison -->
+                <div id="smart-notifications" class="row mt-3" style="display: none;">
+                    <div class="col">
+                        <div id="inference-results"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden data for JavaScript -->
+    <div id="page-data" 
+         data-anatomy-type="{{ anatomy_type }}"
+         data-csrf-token="{{ csrf_token }}"
+         data-current-pair=""
+         style="display: none;">
+    </div>
+
+    <!-- CSRF Token -->
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'js/viewer.js' %}"></script>
+    
+    <script>
+        // Smart comparison functionality
+        const anatomyType = document.getElementById('page-data').dataset.anatomyType;
+        const csrfToken = document.getElementById('page-data').dataset.csrfToken;
+        let currentPair = null;
+        let currentSessionId = null;
+        let medicalViewer = null; // Will hold the MedicalImageViewer instance
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize the medical image viewer for slice navigation
+            medicalViewer = new MedicalImageViewer();
+            // Smart comparison event listeners
+            const getNextPairBtn = document.getElementById('get-next-pair');
+            const chooseImage1Btn = document.getElementById('choose-image1');
+            const chooseImage2Btn = document.getElementById('choose-image2');
+            
+            if (getNextPairBtn) {
+                getNextPairBtn.addEventListener('click', getNextSmartPair);
+            }
+            
+            if (chooseImage1Btn) {
+                chooseImage1Btn.addEventListener('click', () => selectSmartWinner(1));
+            }
+            
+            if (chooseImage2Btn) {
+                chooseImage2Btn.addEventListener('click', () => selectSmartWinner(2));
+            }
+            
+            // Add slice navigation and windowing for smart comparison
+            setupSmartSliceNavigation();
+            setupSmartWindowing();
+        });
+        
+        function setupSmartSliceNavigation() {
+            // Slice slider
+            const sliceSlider = document.getElementById('slice-slider');
+            if (sliceSlider) {
+                sliceSlider.addEventListener('input', (e) => {
+                    if (medicalViewer && medicalViewer.imagePairs && medicalViewer.imagePairs.length > 0) {
+                        smartSetSlice(parseInt(e.target.value));
+                    }
+                });
+            }
+            
+            // Navigation buttons
+            const firstSliceBtn = document.getElementById('first-slice');
+            const prevSliceBtn = document.getElementById('prev-slice');
+            const nextSliceBtn = document.getElementById('next-slice');
+            const lastSliceBtn = document.getElementById('last-slice');
+            
+            if (firstSliceBtn) {
+                firstSliceBtn.addEventListener('click', () => {
+                    if (medicalViewer && medicalViewer.imagePairs) {
+                        smartSetSlice(0);
+                    }
+                });
+            }
+            
+            if (prevSliceBtn) {
+                prevSliceBtn.addEventListener('click', () => {
+                    if (medicalViewer && medicalViewer.imagePairs) {
+                        smartSetSlice(Math.max(0, medicalViewer.currentSlice - 1));
+                    }
+                });
+            }
+            
+            if (nextSliceBtn) {
+                nextSliceBtn.addEventListener('click', () => {
+                    if (medicalViewer && medicalViewer.imagePairs) {
+                        smartSetSlice(Math.min(medicalViewer.imagePairs.length - 1, medicalViewer.currentSlice + 1));
+                    }
+                });
+            }
+            
+            if (lastSliceBtn) {
+                lastSliceBtn.addEventListener('click', () => {
+                    if (medicalViewer && medicalViewer.imagePairs) {
+                        smartSetSlice(medicalViewer.imagePairs.length - 1);
+                    }
+                });
+            }
+        }
+        
+        function smartSetSlice(sliceIndex) {
+            if (!medicalViewer || !medicalViewer.imagePairs || sliceIndex < 0 || sliceIndex >= medicalViewer.imagePairs.length) {
+                return;
+            }
+            
+            medicalViewer.currentSlice = sliceIndex;
+            
+            // Update UI
+            const sliceSlider = document.getElementById('slice-slider');
+            const sliceNumber = document.getElementById('slice-number');
+            
+            if (sliceSlider) {
+                sliceSlider.value = sliceIndex;
+            }
+            
+            if (sliceNumber) {
+                sliceNumber.textContent = sliceIndex + 1;
+            }
+            
+            // Update navigation buttons
+            const firstBtn = document.getElementById('first-slice');
+            const prevBtn = document.getElementById('prev-slice');
+            const nextBtn = document.getElementById('next-slice');
+            const lastBtn = document.getElementById('last-slice');
+            
+            if (firstBtn) firstBtn.disabled = sliceIndex === 0;
+            if (prevBtn) prevBtn.disabled = sliceIndex === 0;
+            if (nextBtn) nextBtn.disabled = sliceIndex === medicalViewer.imagePairs.length - 1;
+            if (lastBtn) lastBtn.disabled = sliceIndex === medicalViewer.imagePairs.length - 1;
+            
+            // Load new images for this slice
+            const currentPair = medicalViewer.imagePairs[sliceIndex];
+            const img1 = document.getElementById('image1');
+            const img2 = document.getElementById('image2');
+            
+            if (img1 && img2 && medicalViewer.currentSession) {
+                const params = `?wc=${medicalViewer.windowCenter}&ww=${medicalViewer.windowWidth}`;
+                const sessionId = medicalViewer.currentSession.id;
+                
+                img1.src = `/api/session/${sessionId}/image/1/${currentPair.image_1}/${params}`;
+                img2.src = `/api/session/${sessionId}/image/2/${currentPair.image_2}/${params}`;
+            }
+        }
+        
+        function setupSmartWindowing() {
+            // Window center slider
+            const windowCenterSlider = document.getElementById('window-center');
+            if (windowCenterSlider) {
+                windowCenterSlider.addEventListener('input', (e) => {
+                    if (medicalViewer) {
+                        medicalViewer.windowCenter = parseInt(e.target.value);
+                        updateSmartWindowDisplay();
+                        reloadCurrentSmartImages();
+                    }
+                });
+            }
+            
+            // Window width slider
+            const windowWidthSlider = document.getElementById('window-width');
+            if (windowWidthSlider) {
+                windowWidthSlider.addEventListener('input', (e) => {
+                    if (medicalViewer) {
+                        medicalViewer.windowWidth = parseInt(e.target.value);
+                        updateSmartWindowDisplay();
+                        reloadCurrentSmartImages();
+                    }
+                });
+            }
+        }
+        
+        function updateSmartWindowDisplay() {
+            // Update window center display
+            const windowCenterValue = document.getElementById('window-center-value');
+            if (windowCenterValue) {
+                windowCenterValue.textContent = medicalViewer.windowCenter;
+            }
+            
+            // Update window width display
+            const windowWidthValue = document.getElementById('window-width-value');
+            if (windowWidthValue) {
+                windowWidthValue.textContent = medicalViewer.windowWidth;
+            }
+            
+            // Update display range
+            const displayRange = document.getElementById('display-range');
+            if (displayRange) {
+                const minHU = medicalViewer.windowCenter - medicalViewer.windowWidth / 2;
+                const maxHU = medicalViewer.windowCenter + medicalViewer.windowWidth / 2;
+                displayRange.textContent = `Display range: ${Math.round(minHU)} - ${Math.round(maxHU)} HU`;
+            }
+        }
+        
+        function reloadCurrentSmartImages() {
+            if (!medicalViewer || !medicalViewer.imagePairs || !medicalViewer.currentSession) {
+                return;
+            }
+            
+            const currentPair = medicalViewer.imagePairs[medicalViewer.currentSlice];
+            const img1 = document.getElementById('image1');
+            const img2 = document.getElementById('image2');
+            
+            if (img1 && img2) {
+                const params = `?wc=${medicalViewer.windowCenter}&ww=${medicalViewer.windowWidth}`;
+                const sessionId = medicalViewer.currentSession.id;
+                
+                img1.src = `/api/session/${sessionId}/image/1/${currentPair.image_1}/${params}`;
+                img2.src = `/api/session/${sessionId}/image/2/${currentPair.image_2}/${params}`;
+            }
+        }
+        
+        async function getNextSmartPair() {
+            try {
+                const response = await fetch('/smart/next-pair/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        anatomy_type: anatomyType
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentPair = data.pair;
+                    await loadSmartComparisonImages(data.pair);
+                    
+                    // Enable comparison controls
+                    document.getElementById('smart-comparison-controls').style.display = 'block';
+                    document.getElementById('choose-image1').disabled = false;
+                    document.getElementById('choose-image2').disabled = false;
+                    
+                    // Update remaining count
+                    document.getElementById('remaining-count').textContent = data.remaining_pairs;
+                } else {
+                    if (data.all_complete) {
+                        showCompletionMessage();
+                    } else {
+                        showSmartError(data.message);
+                    }
+                }
+            } catch (error) {
+                showSmartError('Virhe haettaessa vertailuparia: ' + error.message);
+            }
+        }
+        
+        async function loadSmartComparisonImages(pair) {
+            try {
+                currentSessionId = pair.image_1.session_id;
+                
+                console.log('Loading smart comparison images for pair:', pair);
+                console.log('Session ID:', currentSessionId);
+                
+                // Update image info displays - check if elements exist
+                const image1Info = document.getElementById('image1-info');
+                const image2Info = document.getElementById('image2-info');
+                
+                if (image1Info) {
+                    image1Info.textContent = `(${pair.image_1.id})`;
+                } else {
+                    console.warn('image1-info element not found');
+                }
+                
+                if (image2Info) {
+                    image2Info.textContent = `(${pair.image_2.id})`;
+                } else {
+                    console.warn('image2-info element not found');
+                }
+                
+                // Get session images - exactly like normal viewer
+                console.log('Fetching session data...');
+                const response = await fetch(`/api/session/${currentSessionId}/images/`);
+                const sessionData = await response.json();
+                console.log('Session data response:', sessionData);
+                
+                if (sessionData.success) {
+                    // Check if medicalViewer is properly initialized
+                    if (!medicalViewer) {
+                        console.error('medicalViewer is not initialized!');
+                        showSmartError('Viewer ei ole alustettu');
+                        return;
+                    }
+                    
+                    // Copy the working logic from normal viewer
+                    medicalViewer.currentSession = {
+                        id: sessionData.session_id,
+                        anatomyName: sessionData.anatomy_name,
+                        totalSlices: sessionData.total_slices
+                    };
+                    medicalViewer.imagePairs = sessionData.image_pairs;
+                    
+                    console.log('Smart Session loaded:', medicalViewer.currentSession);
+                    console.log('Image pairs count:', sessionData.image_pairs.length);
+                    
+                    // Instead of setSlice, load images directly (simpler approach)
+                    const middleSlice = Math.floor(sessionData.image_pairs.length / 2);
+                    medicalViewer.currentSlice = middleSlice;
+                    
+                    // Manually load images without using complex setSlice method
+                    if (sessionData.image_pairs.length > 0) {
+                        const currentPair = sessionData.image_pairs[middleSlice];
+                        
+                        // Update UI elements
+                        const sliceSlider = document.getElementById('slice-slider');
+                        const sliceNumber = document.getElementById('slice-number');
+                        const totalSlices = document.getElementById('total-slices');
+                        
+                        if (sliceSlider) {
+                            sliceSlider.max = sessionData.image_pairs.length - 1;
+                            sliceSlider.value = middleSlice;
+                        }
+                        
+                        if (sliceNumber) {
+                            sliceNumber.textContent = middleSlice + 1;
+                        }
+                        
+                        if (totalSlices) {
+                            totalSlices.textContent = sessionData.image_pairs.length;
+                        }
+                        
+                        // Load images directly without using loadImages() method
+                        const img1 = document.getElementById('image1');
+                        const img2 = document.getElementById('image2');
+                        
+                        const params = `?wc=${medicalViewer.windowCenter}&ww=${medicalViewer.windowWidth}`;
+                        const sessionId = sessionData.session_id;
+                        
+                        if (img1 && img2) {
+                            // Hide placeholder texts and prepare for loading
+                            const placeholder1 = document.getElementById('placeholder1');
+                            const placeholder2 = document.getElementById('placeholder2');
+                            
+                            if (placeholder1) placeholder1.style.display = 'none';
+                            if (placeholder2) placeholder2.style.display = 'none';
+                            
+                            // Show loading state
+                            img1.style.display = 'none';
+                            img2.style.display = 'none';
+                            
+                            // Setup image load handlers
+                            let loadedCount = 0;
+                            const onImageLoad = () => {
+                                loadedCount++;
+                                if (loadedCount === 2) {
+                                    // Both images loaded - show them
+                                    img1.style.display = 'block';
+                                    img2.style.display = 'block';
+                                    console.log('Both images loaded successfully');
+                                }
+                            };
+                            
+                            img1.onload = onImageLoad;
+                            img2.onload = onImageLoad;
+                            
+                            // Load the images
+                            img1.src = `/api/session/${sessionId}/image/1/${currentPair.image_1}/${params}`;
+                            img2.src = `/api/session/${sessionId}/image/2/${currentPair.image_2}/${params}`;
+                            
+                            console.log('Loading images:');
+                            console.log('Image 1:', img1.src);
+                            console.log('Image 2:', img2.src);
+                        }
+                    }
+                    
+                    // Show controls  
+                    const controlsPanel = document.getElementById('controls-panel');
+                    const navigationControls = document.getElementById('navigation-controls');
+                    
+                    if (controlsPanel) {
+                        controlsPanel.style.display = 'block';
+                    }
+                    
+                    if (navigationControls) {
+                        navigationControls.style.display = 'block';
+                    }
+                    
+                    console.log('Smart comparison loaded successfully');
+                } else {
+                    console.error('Session data error:', sessionData);
+                    showSmartError('Virhe ladattaessa session kuvia: ' + (sessionData.error || 'Tuntematon virhe'));
+                }
+                
+            } catch (error) {
+                console.error('Error loading smart comparison images:', error);
+                showSmartError('Virhe ladattaessa kuvia: ' + error.message);
+            }
+        }
+        
+
+        
+
+        
+        async function selectSmartWinner(choice) {
+            if (!currentPair) {
+                showSmartError('Ei aktiivista vertailuparia');
+                return;
+            }
+            
+            const winnerId = choice === 1 ? currentPair.image_1.id : currentPair.image_2.id;
+            const loserId = choice === 1 ? currentPair.image_2.id : currentPair.image_1.id;
+            
+            try {
+                const response = await fetch('/smart/record-comparison/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        winner_id: winnerId,
+                        loser_id: loserId,
+                        anatomy_type: anatomyType,
+                        confidence: 1
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showInferenceResults(data.statistics);
+                    
+                    // Disable choice buttons temporarily
+                    document.getElementById('choose-image1').disabled = true;
+                    document.getElementById('choose-image2').disabled = true;
+                    
+                    // Auto-get next pair after short delay
+                    setTimeout(() => {
+                        getNextSmartPair();
+                    }, 2000);
+                    
+                } else {
+                    showSmartError(data.message);
+                }
+                
+            } catch (error) {
+                showSmartError('Virhe tallentaessa vertailua: ' + error.message);
+            }
+        }
+        
+        function showInferenceResults(stats) {
+            const notificationsDiv = document.getElementById('smart-notifications');
+            const resultsDiv = document.getElementById('inference-results');
+            
+            let html = `
+                <div class="alert alert-success alert-dismissible fade show">
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    <h6><i class="fas fa-lightbulb"></i> Vertailu tallennettu!</h6>
+                    <p class="mb-1">Opittiin ${stats.direct_comparisons} suora ja ${stats.inferred_comparisons} pääteltävä suhde.</p>
+            `;
+            
+            if (stats.inferred_relationships && stats.inferred_relationships.length > 0) {
+                html += '<small class="text-muted">Päätellyt suhteet: ';
+                stats.inferred_relationships.forEach((rel, index) => {
+                    if (index > 0) html += ', ';
+                    html += `${rel.winner} > ${rel.loser}`;
+                });
+                html += '</small>';
+            }
+            
+            html += '</div>';
+            
+            resultsDiv.innerHTML = html;
+            notificationsDiv.style.display = 'block';
+            
+            // Update progress display
+            updateProgressDisplay(stats);
+        }
+        
+        function updateProgressDisplay(stats) {
+            // Update ranking if available
+            updateRanking();
+        }
+        
+        async function updateRanking() {
+            try {
+                const response = await fetch(`/smart/ranking/?anatomy_type=${anatomyType}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayRanking(data.ranking);
+                }
+            } catch (error) {
+                console.error('Error updating ranking:', error);
+            }
+        }
+        
+        function displayRanking(ranking) {
+            const rankingDiv = document.getElementById('ranking-display');
+            
+            if (ranking.length === 0) {
+                rankingDiv.innerHTML = '<p class="text-muted small">Ei vielä tuloksia</p>';
+                return;
+            }
+            
+            let html = '';
+            ranking.forEach((item, index) => {
+                const scoreClass = item.net_score > 0 ? 'text-success' : 
+                                  item.net_score < 0 ? 'text-danger' : 'text-muted';
+                const scoreText = item.net_score > 0 ? `+${item.net_score}` : item.net_score;
+                
+                html += `
+                    <div class="small border-bottom py-1">
+                        <strong>${index + 1}.</strong> ${item.image_id}
+                        <div class="text-muted">
+                            <span class="${scoreClass}">${scoreText}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            rankingDiv.innerHTML = html;
+        }
+        
+        function showCompletionMessage() {
+            const getNextBtn = document.getElementById('get-next-pair');
+            getNextBtn.innerHTML = '<i class="fas fa-trophy"></i> Kaikki tehty!';
+            getNextBtn.disabled = true;
+            
+            const notificationsDiv = document.getElementById('smart-notifications');
+            const resultsDiv = document.getElementById('inference-results');
+            
+            resultsDiv.innerHTML = `
+                <div class="alert alert-success">
+                    <h5><i class="fas fa-trophy"></i> Kaikki vertailut suoritettu!</h5>
+                    <p class="mb-0">Automaattinen päättely on selvittänyt kaikki kuvasuhteet.</p>
+                </div>
+            `;
+            notificationsDiv.style.display = 'block';
+        }
+        
+        function showSmartError(message) {
+            const notificationsDiv = document.getElementById('smart-notifications');
+            const resultsDiv = document.getElementById('inference-results');
+            
+            resultsDiv.innerHTML = `
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    <i class="fas fa-exclamation-triangle"></i> ${message}
+                </div>
+            `;
+            notificationsDiv.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
+<div class="smart-comparison-header">
+    <div class="container">
+        <div class="row">
+            <div class="col-12 text-center">
+                <h1><i class="fas fa-brain"></i> Älykäs Vertailujärjestelmä</h1>
+                <p class="lead">Automaattinen päättely vähentää tarvittavien vertailujen määrää</p>
+                <p><strong>Anatomian alue:</strong> {{ anatomy_type }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <!-- Progress Card -->
+    <div class="progress-card">
+        <div class="row">
+            <div class="col-md-3">
+                <h5><i class="fas fa-chart-line"></i> Edistyminen</h5>
+                <div class="progress mb-2">
+                    <div class="progress-bar bg-success" role="progressbar" 
+                         style="width: {{ progress.completion_percentage }}%"
+                         aria-valuenow="{{ progress.completion_percentage }}" 
+                         aria-valuemin="0" aria-valuemax="100">
+                    </div>
+                </div>
+                <small class="text-muted">{{ progress.completion_percentage|floatformat:1 }}% valmis</small>
+            </div>
+            <div class="col-md-3">
+                <h6>Suorat vertailut</h6>
+                <span class="h4 text-primary">{{ progress.direct_comparisons_made }}</span>
+            </div>
+            <div class="col-md-3">
+                <h6>Päätellyt suhteet</h6>
+                <span class="h4 text-info">{{ progress.inferred_comparisons }}</span>
+            </div>
+            <div class="col-md-3">
+                <h6>Jäljellä</h6>
+                <span class="h4 text-warning">{{ remaining_pairs }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Comparison Interface -->
+    <div id="comparison-container">
+        {% if has_more_comparisons %}
+            <div class="comparison-pair-container">
+                <h4 class="text-center mb-4">
+                    <i class="fas fa-balance-scale"></i> Valitse laadukkaampi kuva
+                </h4>
+                
+                <!-- Loading State -->
+                <div id="loading-state" class="text-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="sr-only">Ladataan...</span>
+                    </div>
+                    <p class="mt-2">Haetaan seuraava vertailupari...</p>
+                </div>
+                
+                <!-- Comparison Interface -->
+                <div id="comparison-interface" style="display: none;">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="image-comparison-side" data-choice="1">
+                                <div id="image-1-container">
+                                    <!-- Image 1 will be loaded here -->
+                                </div>
+                                <h5 class="mt-3">Kuva A</h5>
+                                <p class="text-muted" id="image-1-info"></p>
+                                <button class="btn btn-primary mt-2" onclick="selectWinner('1')">
+                                    Valitse tämä parempi
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="image-comparison-side" data-choice="2">
+                                <div id="image-2-container">
+                                    <!-- Image 2 will be loaded here -->
+                                </div>
+                                <h5 class="mt-3">Kuva B</h5>
+                                <p class="text-muted" id="image-2-info"></p>
+                                <button class="btn btn-primary mt-2" onclick="selectWinner('2')">
+                                    Valitse tämä parempi
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row mt-4">
+                        <div class="col-12 text-center">
+                            <button class="btn btn-outline-secondary me-2" onclick="skipComparison()">
+                                <i class="fas fa-forward"></i> Ohita tämä vertailu
+                            </button>
+                            <button class="btn btn-smart" onclick="getNextPair()">
+                                <i class="fas fa-sync"></i> Seuraava vertailu
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="completion-alert">
+                <h3><i class="fas fa-trophy"></i> Kaikki vertailut tehty!</h3>
+                <p class="mb-0">Automaattinen päättely on selvittänyt kaikki kuvasuhteen. Katso tulokset alla.</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Inference Notifications -->
+    <div id="inference-notifications"></div>
+
+    <!-- Current Ranking -->
+    <div class="ranking-card">
+        <h4><i class="fas fa-trophy"></i> Nykyinen järjestys (parhaimmasta huonoimpaan)</h4>
+        <div id="ranking-list">
+            {% if current_ranking %}
+                {% for item in current_ranking %}
+                    <div class="ranking-item">
+                        <div class="ranking-position">{{ forloop.counter }}.</div>
+                        <div>
+                            <strong>{{ item.image_id }}</strong>
+                            <div class="small text-muted">
+                                Voitot: {{ item.wins }}, Häviöt: {{ item.losses }}
+                            </div>
+                        </div>
+                        <div class="ranking-score">
+                            {% if item.net_score > 0 %}
+                                <span class="text-success">+{{ item.net_score }}</span>
+                            {% elif item.net_score < 0 %}
+                                <span class="text-danger">{{ item.net_score }}</span>
+                            {% else %}
+                                <span class="text-muted">0</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted text-center">Ei vielä vertailutuloksia</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Hidden data for JavaScript -->
+<div id="page-data" 
+     data-anatomy-type="{{ anatomy_type }}"
+     data-csrf-token="{{ csrf_token }}"
+     style="display: none;">
+</div>
+<script>
+    // Page data
+    const anatomyType = document.getElementById('page-data').dataset.anatomyType;
+    const csrfToken = document.getElementById('page-data').dataset.csrfToken;
+    
+    // Current comparison pair
+    let currentPair = null;
+    
+    // Load first comparison on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        if ({{ has_more_comparisons|yesno:"true,false" }}) {
+            getNextPair();
+        }
+    });
+    
+    async function getNextPair() {
+        const loadingState = document.getElementById('loading-state');
+        const comparisonInterface = document.getElementById('comparison-interface');
+        
+        loadingState.style.display = 'block';
+        comparisonInterface.style.display = 'none';
+        
+        try {
+            const response = await fetch('/smart/next-pair/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    anatomy_type: anatomyType
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                currentPair = data.pair;
+                displayComparisonPair(data.pair);
+                updateRemainingCount(data.remaining_pairs);
+                
+                loadingState.style.display = 'none';
+                comparisonInterface.style.display = 'block';
+            } else {
+                if (data.all_complete) {
+                    showCompletionMessage();
+                } else {
+                    showError(data.message);
+                }
+            }
+        } catch (error) {
+            showError('Virhe haettaessa vertailuparia: ' + error.message);
+        }
+    }
+    
+    function displayComparisonPair(pair) {
+        // Update image 1
+        document.getElementById('image-1-info').textContent = 
+            `ID: ${pair.image_1.id} (${pair.image_1.slice_count} kuvaa)`;
+        
+        // Update image 2  
+        document.getElementById('image-2-info').textContent = 
+            `ID: ${pair.image_2.id} (${pair.image_2.slice_count} kuvaa)`;
+        
+        // Load actual images (this would need to be implemented based on your image viewer)
+        loadImagePreview('image-1-container', pair.image_1.path);
+        loadImagePreview('image-2-container', pair.image_2.path);
+    }
+    
+    function loadImagePreview(containerId, imagePath) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = `
+            <div class="text-center">
+                <i class="fas fa-image fa-3x text-muted mb-3"></i>
+                <p class="small text-muted">${imagePath}</p>
+                <p class="small">Kuvan esikatselu tulossa...</p>
+            </div>
+        `;
+    }
+    
+    async function selectWinner(choice) {
+        if (!currentPair) {
+            showError('Ei aktiivista vertailuparia');
+            return;
+        }
+        
+        const winnerId = choice === '1' ? currentPair.image_1.id : currentPair.image_2.id;
+        const loserId = choice === '1' ? currentPair.image_2.id : currentPair.image_1.id;
+        
+        try {
+            const response = await fetch('/smart/record-comparison/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    winner_id: winnerId,
+                    loser_id: loserId,
+                    anatomy_type: anatomyType,
+                    confidence: 1
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showInferenceResults(data.statistics);
+                updateProgress(data.statistics);
+                await updateRanking();
+                
+                // Automatically get next pair
+                setTimeout(() => {
+                    getNextPair();
+                }, 2000);
+            } else {
+                showError(data.message);
+            }
+        } catch (error) {
+            showError('Virhe tallentaessa vertailua: ' + error.message);
+        }
+    }
+    
+    function showInferenceResults(stats) {
+        const container = document.getElementById('inference-notifications');
+        
+        let inferenceHtml = '';
+        if (stats.inferred_comparisons > 0) {
+            inferenceHtml = `
+                <div class="inference-alert">
+                    <h6><i class="fas fa-lightbulb"></i> Automaattinen päättely</h6>
+                    <p>Pääteltiin ${stats.inferred_comparisons} lisäsuhdetta transitiivisuuden kautta!</p>
+            `;
+            
+            if (stats.inferred_relationships && stats.inferred_relationships.length > 0) {
+                inferenceHtml += '<small>Päätellyt suhteet: ';
+                stats.inferred_relationships.forEach((rel, index) => {
+                    if (index > 0) inferenceHtml += ', ';
+                    inferenceHtml += `${rel.winner} > ${rel.loser}`;
+                });
+                inferenceHtml += '</small>';
+            }
+            
+            inferenceHtml += '</div>';
+        }
+        
+        container.innerHTML = inferenceHtml;
+        
+        // Clear after a few seconds
+        setTimeout(() => {
+            container.innerHTML = '';
+        }, 5000);
+    }
+    
+    function updateProgress(stats) {
+        // Update progress display (this would update the progress card)
+        console.log('Progress updated:', stats);
+    }
+    
+    function updateRemainingCount(remaining) {
+        const element = document.querySelector('.h4.text-warning');
+        if (element) {
+            element.textContent = remaining;
+        }
+    }
+    
+    async function updateRanking() {
+        try {
+            const response = await fetch(`/smart/ranking/?anatomy_type=${anatomyType}`);
+            const data = await response.json();
+            
+            if (data.success) {
+                displayRanking(data.ranking);
+            }
+        } catch (error) {
+            console.error('Error updating ranking:', error);
+        }
+    }
+    
+    function displayRanking(ranking) {
+        const container = document.getElementById('ranking-list');
+        
+        if (ranking.length === 0) {
+            container.innerHTML = '<p class="text-muted text-center">Ei vielä vertailutuloksia</p>';
+            return;
+        }
+        
+        let html = '';
+        ranking.forEach((item, index) => {
+            const scoreClass = item.net_score > 0 ? 'text-success' : 
+                              item.net_score < 0 ? 'text-danger' : 'text-muted';
+            const scoreText = item.net_score > 0 ? `+${item.net_score}` : item.net_score;
+            
+            html += `
+                <div class="ranking-item">
+                    <div class="ranking-position">${index + 1}.</div>
+                    <div>
+                        <strong>${item.image_id}</strong>
+                        <div class="small text-muted">
+                            Voitot: ${item.wins}, Häviöt: ${item.losses}
+                        </div>
+                    </div>
+                    <div class="ranking-score">
+                        <span class="${scoreClass}">${scoreText}</span>
+                    </div>
+                </div>
+            `;
+        });
+        
+        container.innerHTML = html;
+    }
+    
+    function skipComparison() {
+        getNextPair();
+    }
+    
+    function showCompletionMessage() {
+        const container = document.getElementById('comparison-container');
+        container.innerHTML = `
+            <div class="completion-alert">
+                <h3><i class="fas fa-trophy"></i> Kaikki vertailut tehty!</h3>
+                <p class="mb-0">Automaattinen päättely on selvittänyt kaikki kuvasuhteet. Katso lopulliset tulokset alla.</p>
+            </div>
+        `;
+    }
+    
+    function showError(message) {
+        const container = document.getElementById('inference-notifications');
+        container.innerHTML = `
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-triangle"></i> ${message}
+            </div>
+        `;
+        
+        setTimeout(() => {
+            container.innerHTML = '';
+        }, 5000);
+    }
+</script>
+</body>
+</html>

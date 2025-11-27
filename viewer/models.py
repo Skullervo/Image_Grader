@@ -19,7 +19,7 @@ class AnatomySession(models.Model):
     @classmethod
     def create_random_session(cls):
         """Create a new random anatomy session"""
-        import random
+        
         try:
             # Get VA folder path
             va_path = settings.AEC_RATER_DB_ROOT / 'VA'
@@ -164,3 +164,220 @@ class ImageComparison(models.Model):
     def __str__(self):
         winner_text = "Dataset 1" if self.winner == 1 else "Dataset 2"
         return f"{self.anatomy_session} - Slice {self.slice_number} - Winner: {winner_text}"
+
+
+class SmartComparisonManager(models.Manager):
+    """Custom manager for SmartComparison with intelligent pair selection"""
+    
+    def get_non_implied_pairs(self, user, anatomy_type):
+        """Get pairs that still need direct comparison (not inferrable)"""
+        # Get all comparisons for this user and anatomy type
+        comparisons = self.filter(user=user, anatomy_type=anatomy_type)
+        
+        # Import the logic manager
+        from .smart_comparison import SmartComparisonManager as LogicManager
+        logic_manager = LogicManager()
+        
+        # Build worse_than relationships from existing comparisons
+        worse_than = {}
+        for comp in comparisons:
+            winner = comp.winner_image_id
+            loser = comp.loser_image_id
+            
+            if winner not in worse_than:
+                worse_than[winner] = set()
+            worse_than[winner].add(loser)
+        
+        # Apply transitive closure
+        logic_manager._apply_transitive_closure(worse_than)
+        
+        # Get all available image IDs for this anatomy type
+        all_images = logic_manager._get_available_images(anatomy_type)
+        
+        # Find non-implied pairs
+        candidates = []
+        for i, img_a in enumerate(all_images):
+            for img_b in all_images[i+1:]:
+                # Check if relationship is already known (either direction)
+                a_beats_b = img_b in worse_than.get(img_a, set())
+                b_beats_a = img_a in worse_than.get(img_b, set())
+                
+                if not a_beats_b and not b_beats_a:
+                    candidates.append((img_a, img_b))
+        
+        return candidates
+
+
+class SmartComparison(models.Model):
+    """Model for smart comparison results with transitive inference"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    winner_image_id = models.CharField(max_length=50)
+    loser_image_id = models.CharField(max_length=50)
+    anatomy_type = models.CharField(max_length=10)  # e.g., 'H/J'
+    confidence = models.FloatField(default=1.0)
+    is_inferred = models.BooleanField(default=False)  # True if inferred through transitive closure
+    inferred_from = models.JSONField(null=True, blank=True)  # Store inference chain
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    objects = SmartComparisonManager()
+    
+    class Meta:
+        unique_together = ['user', 'winner_image_id', 'loser_image_id', 'anatomy_type']
+        ordering = ['-created_at']
+    
+    def __str__(self):
+        inference_marker = " (inferred)" if self.is_inferred else ""
+        return f"{self.anatomy_type}: {self.winner_image_id} > {self.loser_image_id}{inference_marker}"
+    
+    @classmethod
+    def record_comparison(cls, user, winner_id, loser_id, anatomy_type, confidence=1.0, notes=""):
+        """
+        Record a comparison and apply transitive inference
+        Returns list of all comparisons created (direct + inferred)
+        """
+        from .smart_comparison import SmartComparisonManager
+        
+        # Create direct comparison
+        direct_comparison, created = cls.objects.get_or_create(
+            user=user,
+            winner_image_id=winner_id,
+            loser_image_id=loser_id,
+            anatomy_type=anatomy_type,
+            defaults={
+                'confidence': confidence,
+                'notes': notes,
+                'is_inferred': False
+            }
+        )
+        
+        created_comparisons = [direct_comparison] if created else []
+        
+        # Apply transitive inference
+        manager = SmartComparisonManager()
+        all_comparisons = list(cls.objects.filter(user=user, anatomy_type=anatomy_type))
+        
+        # Build relationships from existing comparisons
+        relationships = {}
+        for comp in all_comparisons:
+            relationships[comp.winner_image_id] = relationships.get(comp.winner_image_id, set())
+            relationships[comp.winner_image_id].add(comp.loser_image_id)
+        
+        # Apply transitive closure to find new inferred relationships
+        # Note: _apply_transitive_closure modifies relationships in-place and returns None
+        manager._apply_transitive_closure(relationships)
+        
+        # Create inferred comparisons from the updated relationships
+        for winner, losers in relationships.items():
+            for loser in losers:
+                # Check if this relationship already exists
+                if not cls.objects.filter(
+                    user=user,
+                    winner_image_id=winner,
+                    loser_image_id=loser,
+                    anatomy_type=anatomy_type
+                ).exists():
+                    # Create inferred comparison
+                    inferred_comp = cls.objects.create(
+                        user=user,
+                        winner_image_id=winner,
+                        loser_image_id=loser,
+                        anatomy_type=anatomy_type,
+                        confidence=0.9,  # Lower confidence for inferred
+                        is_inferred=True,
+                        inferred_from={'source': 'transitive_closure'}
+                    )
+                    created_comparisons.append(inferred_comp)
+        
+        return created_comparisons
+    
+    @classmethod
+    def get_ranking(cls, user, anatomy_type):
+        """
+        Get the current ranking of images based on comparisons.
+        Returns list of images ordered from best to worst with scores.
+        """
+        comparisons = cls.objects.filter(user=user, anatomy_type=anatomy_type)
+        
+        # Count wins and losses for each image
+        scores = {}
+        all_images = set()
+        
+        for comp in comparisons:
+            winner, loser = comp.winner_image_id, comp.loser_image_id
+            all_images.add(winner)
+            all_images.add(loser)
+            
+            if winner not in scores:
+                scores[winner] = {'wins': 0, 'losses': 0}
+            if loser not in scores:
+                scores[loser] = {'wins': 0, 'losses': 0}
+            
+            scores[winner]['wins'] += 1
+            scores[loser]['losses'] += 1
+        
+        # Calculate ranking score (wins - losses)
+        ranking = []
+        for image_id in all_images:
+            score_data = scores.get(image_id, {'wins': 0, 'losses': 0})
+            net_score = score_data['wins'] - score_data['losses']
+            ranking.append({
+                'image_id': image_id,
+                'wins': score_data['wins'],
+                'losses': score_data['losses'],
+                'net_score': net_score
+            })
+        
+        # Sort by net score (descending)
+        ranking.sort(key=lambda x: x['net_score'], reverse=True)
+        return ranking
+
+
+class ComparisonProgress(models.Model):
+    """Track progress of smart comparison for each user and anatomy type"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    anatomy_type = models.CharField(max_length=10)
+    direct_comparisons_made = models.IntegerField(default=0)
+    inferred_comparisons = models.IntegerField(default=0)
+    total_possible_comparisons = models.IntegerField(default=0)
+    completion_percentage = models.FloatField(default=0.0)
+    last_updated = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        unique_together = ['user', 'anatomy_type']
+    
+    def __str__(self):
+        return f"{self.user.username} - {self.anatomy_type} - {self.completion_percentage:.1f}%"
+    
+    def update_progress(self):
+        """Update progress based on current comparisons"""
+        from .smart_comparison import SmartComparisonManager
+        
+        manager = SmartComparisonManager()
+        
+        # Count direct comparisons
+        self.direct_comparisons_made = SmartComparison.objects.filter(
+            user=self.user,
+            anatomy_type=self.anatomy_type,
+            is_inferred=False
+        ).count()
+        
+        # Count inferred comparisons  
+        self.inferred_comparisons = SmartComparison.objects.filter(
+            user=self.user,
+            anatomy_type=self.anatomy_type,
+            is_inferred=True
+        ).count()
+        
+        # Get total possible pairs
+        available_images = manager._get_available_images(self.anatomy_type)
+        self.total_possible_comparisons = len(list(manager._get_all_possible_pairs(available_images)))
+        
+        # Calculate completion percentage
+        total_known = self.direct_comparisons_made + self.inferred_comparisons
+        if self.total_possible_comparisons > 0:
+            self.completion_percentage = (total_known / self.total_possible_comparisons) * 100
+        else:
+            self.completion_percentage = 0
+        
+        self.save()
