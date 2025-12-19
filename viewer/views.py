@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth import authenticate, login
 from django.contrib import messages
 from django.utils import timezone
-from .models import AnatomySession, ImagePair, ComparisonSession, ImageComparison
+from .models import AnatomySession, ImagePair, ComparisonSession, ImageComparison, EloRatingSession, EloComparison
 from .forms import CustomUserCreationForm
 import os
 import json
@@ -45,7 +45,7 @@ def get_random_anatomy(request):
         else:
             return JsonResponse({
                 'success': False,
-                'error': 'Ei löytynyt sopivia anatomian alueita'
+                'error': 'No suitable anatomy regions found'
             })
             
     except Exception as e:
@@ -515,3 +515,68 @@ def custom_login_view(request):
             messages.error(request, 'Invalid username or password.')
     
     return render(request, 'registration/login.html')
+
+
+@login_required
+def elo_results(request):
+    """View Elo-Rating results and statistics"""
+    
+    # Get or create Elo session for this user
+    elo_session, created = EloRatingSession.objects.get_or_create(
+        user=request.user,
+        defaults={
+            'folder_ratings': {},
+            'is_converged': False
+        }
+    )
+    
+    # Get all Elo comparisons for this user
+    elo_comparisons = EloComparison.objects.filter(
+        session=elo_session
+    ).order_by('-created_at')
+
+    # Build lightweight recent comparison data with explicit winner/loser names
+    recent_comparisons = []
+    for comparison in elo_comparisons[:20]:
+        loser_folder = comparison.folder_2_key if comparison.winner_key == comparison.folder_1_key else comparison.folder_1_key
+        recent_comparisons.append({
+            'winner_folder': comparison.winner_key,
+            'loser_folder': loser_folder,
+            'created_at': comparison.created_at,
+        })
+    
+    # Calculate folder rankings from current session
+    folder_ratings = []
+    if elo_session.folder_ratings:
+        for folder_key, rating_data in elo_session.folder_ratings.items():
+            # Check if rating_data has the expected structure (uses 'mu' not 'rating')
+            if isinstance(rating_data, dict) and 'mu' in rating_data:
+                folder_ratings.append({
+                    'folder': folder_key,
+                    'rating': round(rating_data['mu'], 1),
+                    'deviation': round(rating_data.get('sigma', 0), 1),
+                    'volatility': round(rating_data.get('phi', 0), 4),
+                    'comparisons': len([c for c in elo_comparisons if folder_key in [c.folder_1_key, c.folder_2_key]])
+                })
+    
+    # Sort by rating (highest first)
+    folder_ratings.sort(key=lambda x: x['rating'], reverse=True)
+    
+    # Overall statistics
+    total_comparisons = elo_comparisons.count()
+    converged = elo_session.is_converged if hasattr(elo_session, 'is_converged') else False
+    
+    # Anatomy distribution - EloComparison doesn't have anatomy_type field
+    # We'll skip this for now or could be implemented differently later
+    anatomy_stats = {}
+    
+    context = {
+        'elo_session': elo_session,
+        'folder_ratings': folder_ratings,
+        'recent_comparisons': recent_comparisons,
+        'total_comparisons': total_comparisons,
+        'converged': converged,
+        'anatomy_stats': anatomy_stats,
+    }
+    
+    return render(request, 'viewer/elo_results.html', context)

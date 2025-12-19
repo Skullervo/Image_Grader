@@ -77,6 +77,8 @@ docker_data/
 docker_db/
 docker_static/
 staticfiles/
+archived_files/
+.github/
 
 # User data directories (contains private medical data)
 AEC*Rater*DB/

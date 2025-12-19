@@ -2,6 +2,7 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
 from . import smart_views
+from . import elo_views
 
 app_name = 'viewer'
 
@@ -26,6 +27,7 @@ urlpatterns = [
     
     # Results and export (if needed separately)
     path('results/', views.comparison_results, name='comparison_results'),
+    path('elo-results/', views.elo_results, name='elo_results'),
     path('export/', views.export_comparison_data, name='export_comparison_data'),
     
     # Smart comparison system
@@ -33,4 +35,12 @@ urlpatterns = [
     path('smart/next-pair/', smart_views.get_next_comparison_pair, name='get_next_comparison_pair'),
     path('smart/record-comparison/', smart_views.record_smart_comparison, name='record_smart_comparison'),
     path('smart/ranking/', smart_views.get_smart_ranking, name='get_smart_ranking'),
+    
+    # Elo rating system
+    path('elo/get-pair/', elo_views.get_elo_comparison_pair, name='get_elo_comparison_pair'),
+    path('elo/record-comparison/', elo_views.record_elo_comparison, name='record_elo_comparison'),
+    path('elo/reset-session/', elo_views.reset_elo_session, name='reset_elo_session'),
+    path('elo/leaderboard/', elo_views.get_elo_leaderboard, name='get_elo_leaderboard'),
+    path('elo/folder/<path:folder_key>/image/<str:filename>/', elo_views.get_elo_image, name='get_elo_image'),
+    path('elo/folder/<path:folder_key>/pixel/<str:filename>/', elo_views.get_elo_pixel, name='get_elo_pixel'),
 ]

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import AnatomySession, ImagePair, ComparisonSession, ImageComparison, SmartComparison, ComparisonProgress
+from .models import AnatomySession, ImagePair, ComparisonSession, ImageComparison, SmartComparison, ComparisonProgress, EloRatingSession, EloComparison
 
 
 @admin.register(AnatomySession)
@@ -54,3 +54,23 @@ class ComparisonProgressAdmin(admin.ModelAdmin):
     list_filter = ['anatomy_type', 'last_updated']
     search_fields = ['user__username']
     readonly_fields = ['last_updated']
+
+
+@admin.register(EloRatingSession)
+class EloRatingSessionAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user', 'anatomy_type', 'comparison_count', 'is_converged', 'created_at']
+    list_filter = ['is_converged', 'anatomy_type', 'created_at']
+    search_fields = ['user__username']
+    readonly_fields = ['created_at', 'updated_at']
+
+
+@admin.register(EloComparison)
+class EloComparisonAdmin(admin.ModelAdmin):
+    list_display = ['id', 'session', 'folder_1_key', 'folder_2_key', 'winner_key', 'rating_change_display', 'created_at']
+    list_filter = ['winner_key', 'created_at', 'session__anatomy_type']
+    search_fields = ['session__user__username', 'folder_1_key', 'folder_2_key']
+    readonly_fields = ['created_at']
+    
+    def rating_change_display(self, obj):
+        return f"{obj.folder_1_key}: {obj.folder_1_change:+.1f}, {obj.folder_2_key}: {obj.folder_2_change:+.1f}"
+    rating_change_display.short_description = 'Rating Changes'

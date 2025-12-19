@@ -1,6 +1,7 @@
 from django.db import models
 import os
 import random
+import json
 from pathlib import Path
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -381,3 +382,127 @@ class ComparisonProgress(models.Model):
             self.completion_percentage = 0
         
         self.save()
+
+
+# ============================================================================
+#                         ELO RATING MODELS
+# ============================================================================
+
+class EloRatingSession(models.Model):
+    """Elo rating session for image folder comparison"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    anatomy_type = models.CharField(max_length=10, default='H/J')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    comparison_count = models.IntegerField(default=0)
+    is_converged = models.BooleanField(default=False)
+    folder_ratings = models.JSONField(default=dict)  # Store ratings for each folder
+    
+    def save(self, *args, **kwargs):
+        # Initialize folder ratings on first save
+        if not self.pk and not self.folder_ratings:
+            self.initialize_folders()
+        super().save(*args, **kwargs)
+    
+    def initialize_folders(self):
+        """Initialize ratings for all available folders"""
+        import os
+        from django.conf import settings
+        from .elorating import create_initial_rating
+        
+        # Use AEC Rater DB root directory
+        aec_root = settings.AEC_RATER_DB_ROOT
+        
+        if aec_root.exists():
+            # Get all subdirectories in AEC Rater DB
+            subfolders = [f.name for f in aec_root.iterdir() 
+                         if f.is_dir() and not f.name.startswith('.')]
+            
+            # Initialize ratings for each folder
+            self.folder_ratings = {}
+            for folder in subfolders:
+                self.folder_ratings[folder] = create_initial_rating()
+                
+        print(f"Initialized {len(self.folder_ratings)} folders: {list(self.folder_ratings.keys())}")
+    
+    class Meta:
+        unique_together = ['user', 'anatomy_type']
+    
+    def __str__(self):
+        return f"EloSession({self.user.username}, {self.anatomy_type}, {self.comparison_count} comps)"
+    
+    def get_or_create_folder_rating(self, folder_key):
+        """Get or create rating for a folder"""
+        if folder_key not in self.folder_ratings:
+            from .elorating import create_initial_rating
+            self.folder_ratings[folder_key] = create_initial_rating()
+            self.save()
+        return self.folder_ratings[folder_key]
+    
+    def update_folder_ratings(self, folder1_key, folder2_key, winner):
+        """Update ratings based on comparison result"""
+        from .elorating import rate_comparison, is_converged
+        
+        rating1 = self.get_or_create_folder_rating(folder1_key)
+        rating2 = self.get_or_create_folder_rating(folder2_key)
+        
+        updated1, updated2 = rate_comparison(rating1, rating2, winner)
+        
+        self.folder_ratings[folder1_key] = updated1
+        self.folder_ratings[folder2_key] = updated2
+        self.comparison_count += 1
+        self.is_converged = is_converged(self.folder_ratings)
+        self.save()
+        
+        return updated1, updated2
+    
+    def get_next_comparison_pair(self):
+        """Get the next pair of folders to compare using original elojarjestelma strategy"""
+        from .elorating import choose_two_from_folders
+        
+        if len(self.folder_ratings) < 2:
+            return None
+        
+        try:
+            # Use exact same parameters as original elojarjestelma implementation
+            return choose_two_from_folders(
+                self.folder_ratings, 
+                self.comparison_count,
+                warmup_random=20,
+                exploration_rate=0.30
+            )
+        except ValueError:
+            return None
+    
+    def get_leaderboard(self):
+        """Get current leaderboard"""
+        from .elorating import get_leaderboard
+        return get_leaderboard(self.folder_ratings)
+
+
+class EloComparison(models.Model):
+    """Individual Elo rating comparison"""
+    session = models.ForeignKey(EloRatingSession, on_delete=models.CASCADE, related_name='comparisons')
+    folder_1_key = models.CharField(max_length=100)
+    folder_2_key = models.CharField(max_length=100)
+    winner_key = models.CharField(max_length=100)
+    
+    # Store ratings before comparison
+    folder_1_rating_before = models.FloatField()
+    folder_2_rating_before = models.FloatField()
+    
+    # Store ratings after comparison
+    folder_1_rating_after = models.FloatField()
+    folder_2_rating_after = models.FloatField()
+    
+    # Rating changes
+    folder_1_change = models.FloatField()
+    folder_2_change = models.FloatField()
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        ordering = ['-created_at']
+    
+    def __str__(self):
+        return f"EloComp({self.folder_1_key} vs {self.folder_2_key}, winner: {self.winner_key})"

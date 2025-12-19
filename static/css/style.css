@@ -1,3 +1,71 @@
+.compare-card {
+    background-color: #1f1f24 !important;
+    border-color: #3a3a44 !important;
+    color: #ffffff !important;
+}
+
+.compare-card .text-muted {
+    color: #b5b5c3 !important;
+}
+
+.results-panels {
+    align-items: stretch;
+}
+
+.results-panels .col-md-4,
+.results-panels .col-md-8,
+.results-panels .col-lg-4,
+.results-panels .col-lg-8 {
+    display: flex;
+    flex-direction: column;
+}
+
+.results-card {
+    background-color: #111111 !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+}
+
+.scroll-panel {
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.scroll-panel .card-body {
+    overflow-y: auto;
+}
+
+/* Sleek monochrome scrollbars for result panels */
+.scroll-panel,
+.scroll-panel .card-body {
+    scrollbar-width: thin;
+    scrollbar-color: #6a6a6a #1a1a1a;
+}
+
+.scroll-panel::-webkit-scrollbar,
+.scroll-panel .card-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.scroll-panel::-webkit-scrollbar-track,
+.scroll-panel .card-body::-webkit-scrollbar-track {
+    background: #1a1a1a;
+}
+
+.scroll-panel::-webkit-scrollbar-thumb,
+.scroll-panel .card-body::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #808080, #5a5a5a);
+    border-radius: 8px;
+}
+
+.scroll-panel::-webkit-scrollbar-thumb:hover,
+.scroll-panel .card-body::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #aaaaaa, #7a7a7a);
+}
+
+.results-card .card-header {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
 /* Medical Image Viewer Styles */
 
 html, body {
@@ -6,6 +74,17 @@ html, body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     margin: 0;
     padding: 0;
+}
+
+body, h1, h2, h3, h4, h5, h6, button, input, textarea, select, .btn {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+}
+
+.results-title {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 2.1rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
 }
 
 .container-fluid {
@@ -100,6 +179,21 @@ html, body {
     background-color: #404040 !important;
     color: #ffffff !important;
     border-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+.control-panel .btn {
+    width: 100%;
+    min-height: 52px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font-size: 1rem;
+}
+
+.control-panel .btn.btn-sm {
+    min-height: 44px;
+    font-size: 0.9rem;
 }
 
 .btn-outline-primary {

@@ -1,0 +1,68 @@
+{
+  "folders": {
+    "A": {
+      "mu": 1479.598729454096,
+      "phi": 119.67541752179937,
+      "sigma": 9.999999999999982e-09,
+      "wins": 6,
+      "losses": 7,
+      "games": 13,
+      "path": "D:\\ICH\\Rater\\tournament\\test\\A"
+    },
+    "B": {
+      "mu": 1402.1975988889435,
+      "phi": 141.3062917360847,
+      "sigma": 1.0000000000000018e-08,
+      "wins": 4,
+      "losses": 5,
+      "games": 9,
+      "path": "D:\\ICH\\Rater\\tournament\\test\\B"
+    },
+    "C": {
+      "mu": 1485.9651538703888,
+      "phi": 135.54535095872458,
+      "sigma": 9.999999999999982e-09,
+      "wins": 5,
+      "losses": 7,
+      "games": 12,
+      "path": "D:\\ICH\\Rater\\tournament\\test\\C"
+    },
+    "D": {
+      "mu": 1585.99281286094,
+      "phi": 153.92798284825182,
+      "sigma": 1.0000000000000018e-08,
+      "wins": 3,
+      "losses": 4,
+      "games": 7,
+      "path": "D:\\ICH\\Rater\\tournament\\test\\D"
+    },
+    "E": {
+      "mu": 1481.1081045513045,
+      "phi": 151.580103672914,
+      "sigma": 1.0000000000000018e-08,
+      "wins": 4,
+      "losses": 4,
+      "games": 8,
+      "path": "D:\\ICH\\Rater\\tournament\\test\\E"
+    },
+    "F": {
+      "mu": 1663.0394705672977,
+      "phi": 150.61084198818136,
+      "sigma": 1.0000000000000018e-08,
+      "wins": 6,
+      "losses": 2,
+      "games": 8,
+      "path": "D:\\ICH\\Rater\\tournament\\test\\F"
+    },
+    "G": {
+      "mu": 1608.7083321846012,
+      "phi": 150.5685237794339,
+      "sigma": 1.0000000000000018e-08,
+      "wins": 4,
+      "losses": 3,
+      "games": 7,
+      "path": "D:\\ICH\\Rater\\tournament\\test\\G"
+    }
+  },
+  "comparison_count": 32
+}

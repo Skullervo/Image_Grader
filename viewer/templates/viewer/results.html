@@ -19,6 +19,10 @@
         header h1 {
             font-size: 2.5rem !important;
         }
+
+        header.row {
+            min-height: 110px;
+        }
         
         /* Company logo styling */
         .company-logo {
@@ -52,11 +56,10 @@
     <div class="container-fluid">
         <header class="row bg-dark text-white py-2 px-3 align-items-center">
             <div class="col-md-8 d-flex align-items-center">
-                <h1 class="mb-0"><i class="fas fa-microscope me-2"></i> Image Grader by</h1>
-                <img src="{% static 'images/kaamosWare_logo.png' %}" 
-                     alt="KaamosWare Logo" 
-                     style="height: 85px; max-width: 280px; object-fit: contain; margin-left: 8px;"
-                     class="company-logo">
+                <h1 class="mb-0">
+                    <i class="fas fa-balance-scale text-info me-2"></i>
+                    Comparison Mode Results
+                </h1>
             </div>
             <div class="col-md-4 d-flex align-items-center justify-content-end">
                 <!-- User Section -->
@@ -68,6 +71,20 @@
                         <a href="{% url 'viewer:index' %}" class="btn btn-outline-light btn-sm me-2">
                             <i class="fas fa-eye"></i> Viewer
                         </a>
+                        <!-- Results Dropdown -->
+                        <div class="dropdown me-2">
+                            <button class="btn btn-outline-info btn-sm dropdown-toggle" type="button" id="resultsDropdown" data-bs-toggle="dropdown">
+                                <i class="fas fa-chart-bar"></i> Results
+                            </button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'viewer:comparison_results' %}">
+                                    <i class="fas fa-balance-scale me-2"></i>Comparison Results
+                                </a></li>
+                                <li><a class="dropdown-item" href="{% url 'viewer:elo_results' %}">
+                                    <i class="fas fa-trophy me-2"></i>Elo-Rating Results
+                                </a></li>
+                            </ul>
+                        </div>
                         <a href="{% url 'viewer:export_comparison_data' %}" class="btn btn-outline-success btn-sm me-2">
                             <i class="fas fa-download"></i> Export Data
                         </a>
@@ -88,12 +105,20 @@
             </div>
         </header>
 
-        <div class="row mt-3">
-            <!-- Overall Statistics -->
-            <div class="col-md-4">
-                <div class="card mb-3">
+        {% comment %} <div class="row mt-2 mb-3">
+            <div class="col-12 d-flex justify-content-end">
+                <a href="#" onclick="window.location.href='{% url 'viewer:export_comparison_data' %}'" class="btn btn-outline-success">
+                    <i class="fas fa-download"></i> Export Data
+                </a>
+            </div>
+        </div> {% endcomment %}
+
+        <div class="row mt-3 g-3 results-panels">
+            <!-- Rankings -->
+            <div class="col-lg-4 d-flex flex-column">
+                <div class="card results-card flex-fill">
                     <div class="card-header">
-                        <h5><i class="fas fa-trophy"></i> Overall Statistics</h5>
+                        <h5><i class="fas fa-trophy"></i> Rankings</h5>
                     </div>
                     <div class="card-body">
                         <div class="row text-center">
@@ -122,9 +147,9 @@
                             </div>
                         </div>
 
-                        <hr>
+                        {% comment %} <hr> {% endcomment %}
                         
-                        {% if overall_stats.dataset_1_percentage > overall_stats.dataset_2_percentage %}
+                        {% comment %} {% if overall_stats.dataset_1_percentage > overall_stats.dataset_2_percentage %}
                             <div class="alert alert-info">
                                 <i class="fas fa-crown"></i> <strong>Dataset 1</strong> wins overall
                                 <br><small>{{ overall_stats.dataset_1_percentage|floatformat:1 }}% vs {{ overall_stats.dataset_2_percentage|floatformat:1 }}%</small>
@@ -139,12 +164,12 @@
                                 <i class="fas fa-balance-scale"></i> <strong>Tie!</strong>
                                 <br><small>Both datasets received the same number of wins</small>
                             </div>
-                        {% endif %}
+                        {% endif %} {% endcomment %}
                     </div>
                 </div>
 
                 <!-- Quick Actions -->
-                <div class="card">
+                {% comment %} <div class="card">
                     <div class="card-header">
                         <h6><i class="fas fa-tools"></i> Actions</h6>
                     </div>
@@ -156,13 +181,12 @@
                             <i class="fas fa-download"></i> Export Raw Data (JSON)
                         </a>
                     </div>
-                </div>
+                </div> {% endcomment %}
             </div>
 
-            <!-- Sessions and Recent Comparisons -->
-            <div class="col-md-8">
-                <!-- Sessions History -->
-                <div class="card mb-3">
+            <!-- Comparison Sessions -->
+            <div class="col-lg-8 d-flex flex-column">
+                <div class="card results-card flex-fill scroll-panel">
                     <div class="card-header">
                         <h5><i class="fas fa-history"></i> Comparison Sessions</h5>
                     </div>
@@ -237,8 +261,12 @@
                     </div>
                 </div>
 
-                <!-- Recent Individual Comparisons -->
-                <div class="card">
+            </div>
+        </div>
+
+        <div class="row mt-3 g-3">
+            <div class="col-12">
+                <div class="card results-card scroll-panel">
                     <div class="card-header">
                         <h5><i class="fas fa-list"></i> Recent Comparisons (20 latest)</h5>
                     </div>
