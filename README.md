@@ -1,226 +1,130 @@
-# 🏥 Medical Image Quality Rater
+# Medical Image Grader
 
-A web-based platform for comparing medical image quality, specifically designed for CBCT (Cone Beam Computed Tomography) image assessment with user authentication and individual result tracking.
+Interactive Django tool for rating diagnostic quality of paired MRI and CBCT slices. The UI serves two synchronized viewers with HU windowing, comparison tracking, Elo-style ranking, and smart transitive inference to reduce redundant reviews.
 
-![Medical Image Rater](https://img.shields.io/badge/Django-5.2-green) ![Docker](https://img.shields.io/badge/Docker-Ready-blue) ![Python](https://img.shields.io/badge/Python-3.12-blue)
+![Django 5.2](https://img.shields.io/badge/Django-5.2-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-blue)
 
-## ✨ Features
+## Highlights
 
-- 🔐 **User Authentication**: Secure registration and login system
-- 📊 **Side-by-Side Comparison**: Compare CBCT images with intuitive interface
-- 🎛️ **HU Windowing**: Automatic Hounsfield Unit conversion and windowing controls
-- 📈 **Personal Results**: Track and export your comparison statistics
-- 🎲 **Random Sampling**: Automated random anatomy selection for unbiased assessment
-- 🐳 **Easy Deployment**: One-click Docker setup
-- 📱 **Responsive Design**: Works on desktop and mobile devices
+- Authenticated sessions with per-user statistics and admin review
+- Randomized anatomy selection from the configured AEC Rater dataset
+- Real-time HU window and level controls, presets, auto-windowing, and pixel probes
+- Stored comparison sessions plus Elo rating mode for whole-folder quality scoring
+- Smart comparison mode that infers additional relationships transitively
+- REST helpers for DICOM metadata, pixel sampling, and ranking dashboards
 
-## 🚀 Quick Start
+## Requirements
 
-### Option 1: Easy Setup (Recommended)
+- Python 3.12 (3.10+ works, but the project targets 3.12)
+- pip and virtualenv tooling
+- MRI or CBCT dataset laid out under `VA/<Main>/<Sub>/{1,2}`
+- SQLite by default; PostgreSQL supported via `psycopg2-binary`
 
-**Windows:**
-1. Download and extract the application
-2. Double-click `setup.bat`
-3. Follow the prompts to set your DICOM data path
-4. Open http://localhost:8000
-
-**Linux/Mac/WSL:**
-1. Download and extract the application
-2. **Docker setup**: `chmod +x setup.sh && ./setup.sh`
-3. **OR Python setup**: `chmod +x setup-python.sh && ./setup-python.sh`
-4. Follow the prompts to set your DICOM data path
-5. Open http://localhost:8000
-
-> 💡 **WSL Note**: For better performance, consider copying DICOM data to WSL filesystem instead of using `/mnt/c/` paths
-
-### Option 2: Manual Docker Setup
+Install Python dependencies:
 
 ```bash
-# 1. Create configuration
-cp .env.example .env
-
-# 2. Edit .env file - set your DICOM data path:
-# DICOM_DATA_PATH=/path/to/your/dicom/data
-
-# 3. Start the application
-docker-compose up -d
-
-# 4. Access at http://localhost:8000
+pip install -r requirements.txt
 ```
 
-## 📁 DICOM Data Structure
-
-Your DICOM data should be organized as follows:
-```
-your-dicom-data/
-└── VA/
-    ├── H/              # Main category H
-    │   ├── J/          # Sub category J  
-    │   │   ├── 1/      # Dataset 1 (DICOM files)
-    │   │   └── 2/      # Dataset 2 (DICOM files)
-    │   ├── R/          # Sub category R
-    │   └── T/          # Sub category T
-    └── K/              # Main category K
-        ├── J/
-        └── R/
-```
-
-## 🔐 Default Access
-
-- **Web Interface**: http://localhost:8000
-- **Admin Panel**: http://localhost:8000/admin/
-- **Username**: admin
-- **Password**: admin123
-
-> ⚠️ **Change the default password in production!**
-
-## � WSL Performance Tips
-
-When running on Windows Subsystem for Linux (WSL):
-
-- **Fast setup**: Use `setup-python.sh` for automatic installation
-- **Performance**: Copy DICOM data to WSL filesystem for better speed:
-  ```bash
-  cp -r "/mnt/c/path/to/dicom/data" ~/medical_data/
-  export AEC_RATER_DB_PATH="~/medical_data/AEC Rater DB"
-  ```
-- **WSL2**: Ensure you're using WSL2 for optimal performance
-- **Cross-platform**: Access same data from both Windows and WSL
-
-## �🛠️ Technical Details
-
-- **Backend**: Django 5.2 with Python 3.12
-- **Frontend**: Bootstrap 5 with responsive design
-- **Medical Imaging**: DICOM support with pydicom
-- **Database**: SQLite (default) or PostgreSQL
-- **Deployment**: Docker & Docker Compose
-- **Authentication**: Django built-in user system
-
-## 📖 Detailed Documentation
-
-- **[Docker Setup Guide](DOCKER.md)** - Complete deployment instructions
-- **[Sample Data Structure](sample_data/README.md)** - Data organization requirements
-
-### Option 3: Python Development Setup (Linux/Mac/WSL)
-
-For users who prefer Python virtual environment over Docker:
+## Local Setup
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/Skullervo/Medical-Image-Grader.git
-cd Medical-Image-Grader
+# 1. Clone
+git clone https://github.com/Skullervo/Image_Grader.git
+cd Image_Grader
 
-# 2. Create and activate virtual environment
-python3 -m venv .venv
-source .venv/bin/activate  # Linux/Mac
+# 2. Virtual environment
+python -m venv .venv
+.venv\Scripts\activate     # Windows
+# source .venv/bin/activate  # Linux / macOS / WSL
 
-# 3. Install dependencies
+# 3. Dependencies
 pip install -r requirements.txt
 
-# 4. Create environment configuration
+# 4. Environment
 cp .env.example .env
-
-# 5. Edit .env file to set your DICOM data path:
-nano .env
-# Set: DICOM_DATA_PATH=/path/to/your/dicom/data
-
-# 6. Initialize database
-python manage.py migrate
-
-# 7. Create admin user (optional)
-python manage.py createsuperuser
-
-# 8. Run development server
-python manage.py runserver 0.0.0.0:8000
-
-# Access at http://localhost:8000
 ```
 
-**Requirements:**
-- Python 3.8+ (recommended 3.12)
-- pip package manager
-- Virtual environment support
+Open `.env` and set the absolute path to your DICOM root. Minimum keys:
 
-## 🔧 Development
+| Key | Description |
+| --- | --- |
+| `AEC_RATER_DB_PATH` | Root folder containing `VA/H/J/1/` etc. Sample data sits in `sample_data`. |
+| `DJANGO_SECRET_KEY` | Long random string; regenerate for production. |
+| `ALLOWED_HOSTS` | Comma separated hostnames. |
 
-For development setup:
 ```bash
-# Clone repository
-git clone https://github.com/Skullervo/Medical-Image-Grader.git
-cd Medical-Image-Grader
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure database
+# 5. Database
 python manage.py migrate
 
-# Create superuser
+# 6. (Optional) admin user
 python manage.py createsuperuser
 
-# Run development server
+# 7. Run
 python manage.py runserver
 ```
 
-## 🤝 Contributing
+Visit http://127.0.0.1:8000. The default admin credentials (`admin` / `admin123`) come from `.env` and should be changed immediately outside local testing.
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+## Commissioning (with AEC rater data)
 
-## 📝 License
+1. Copy `.env.example` to `.env` and set `AEC_RATER_DB_PATH` to the directory that holds your `VA` tree.
+2. Run `python manage.py migrate` to initialize the SQLite database.
+3. Create a superuser with `python manage.py createsuperuser` if you plan to use Django admin.
+4. Place sample DICOMs inside `sample_data` or point the environment variable at a secure dataset before starting the server.
+5. Launch the development server with `python manage.py runserver` and log in using the credentials you configured.
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+## Data Layout
 
-## 🔧 Troubleshooting
-
-### Common Issues
-
-**Static files not loading (CSS/JS missing):**
-- Ensure `DJANGO_DEBUG=True` in docker-compose.yml for development
-- Check that static files are properly mapped in Docker volumes
-- Verify web browser can access http://localhost:8000/static/css/style.css
-
-**WSL Setup Issues:**
-- **Path errors**: Use proper WSL paths like `/home/username/data` instead of `/mnt/c/`
-- **Permission errors**: Ensure script has execute permissions: `chmod +x setup-wsl.sh`
-- **Environment variables**: If paths contain spaces, use quotes: `AEC_RATER_DB_PATH="/path/with spaces"`
-
-**Docker Problems:**
-- **Port conflicts**: Stop other services using port 8000: `docker stop $(docker ps -q)`
-- **Build failures**: Clear Docker cache: `docker system prune -a`
-- **Volume permissions**: On Linux, ensure proper file ownership: `sudo chown -R $USER:$USER /path/to/data`
-
-**DICOM Data Issues:**
-- Verify directory structure matches expected format (VA/H/J/1/, VA/H/J/2/, etc.)
-- Check file permissions allow reading DICOM files
-- Test with sample data first before using production data
-
-### Fresh Installation Test
-To verify your setup works correctly:
-```bash
-# Clone to temporary location
-git clone https://github.com/Skullervo/Medical-Image-Grader.git test-install
-cd test-install
-
-# Run setup (choose appropriate script)
-./setup-wsl.sh    # For WSL/Linux
-./setup.sh        # For native Linux/Mac  
-setup.bat         # For Windows
-
-# Should open working application at http://localhost:8000
+```
+AEC Rater DB/
+└── VA/
+    ├── H/
+    │   ├── J/
+    │   │   ├── 1/  (DICOM slices)
+    │   │   └── 2/
+    │   └── ...
+    └── K/
+        └── ...
 ```
 
-## 🆘 Support
+Each anatomy contributes two folders (`1` versus `2`) that the viewer pairs slice-by-slice. The included `sample_data` tree mirrors the expected structure so you can validate the tooling before connecting protected studies.
 
-For issues and questions:
-1. Check the [Docker Setup Guide](DOCKER.md)
-2. Review the troubleshooting section above
-3. Review the sample data structure
-4. Create an issue in the repository
+## Using the Viewer
+
+- Random anatomy: the sidebar button loads a random VA/H or VA/K combination, preloads paired slices, and enables navigation controls.
+- Windowing: adjust center and width sliders, click presets (brain, bone, soft tissue), or invoke auto-windowing per slice. A pixel probe overlays HU readings for cursor coordinates.
+- Comparison mode: authenticated users toggle comparison mode to log decisions, start or finish sessions, and review aggregated win rates inside `viewer/templates/viewer/results.html`.
+- Elo mode: runs folder-versus-folder scoring (`H_J_1` versus `H_J_2`) using Glicko-like updates and reports convergence plus leaderboards.
+- Smart comparison: the `/smart/` interface selects only non-implied pairs, applies transitive closure, and tracks coverage via `ComparisonProgress`. This keeps workloads small even with many anatomy combinations.
+
+## Development Notes
+
+- Project entry point: `viewer` Django app.
+- Imaging helpers live in `viewer/views.py` and stream processed PNGs derived from DICOM using `pydicom`, `Pillow`, and `numpy`.
+- Smart and Elo logic is isolated in `viewer/smart_comparison.py` and `viewer/elorating.py` with dedicated models for persistence.
+- Static assets: `static/css/style.css` and `static/js/viewer.js`.
+- Run the test suite with `python manage.py test viewer`.
+
+## Deployment Tips
+
+- Set `DEBUG=False`, craft a unique `DJANGO_SECRET_KEY`, and supply `ALLOWED_HOSTS`.
+- Point `AEC_RATER_DB_PATH` to a mounted read-only dataset on the server; the app never mutates the files.
+- Switch to PostgreSQL by adding `DATABASE_URL` or the explicit `DATABASE_*` keys in `.env` and updating `mri_rater/settings.py` accordingly.
+- Serve static files through WhiteNoise or a CDN; collect with `python manage.py collectstatic`.
+
+## Troubleshooting
+
+- AEC Rater DB missing: the UI shows a warning if `AEC_RATER_DB_PATH` is wrong. Confirm the folder exists and that the process has read permissions.
+- Blank images: ensure DICOMs include pixel data. For unconventional HU scaling, set Rescale slope and intercept in the files or adapt `get_image` in `viewer/views.py`.
+- Comparisons not saving: comparison and Elo endpoints require authentication. Verify CSRF tokens are included and that the session cookie is present.
+- Smart comparison stuck: clear inferred graphs per anatomy type via Django admin (`SmartComparison` entries) or add new studies so `_get_available_images` finds folders.
+
+## Additional Docs
+
+- `sample_data/README.md` explains the expected folder hierarchy.
+- Archived Docker or setup scripts are kept in `archived_files/` for reference but are not part of the active workflow.
 
 ---
 
-Built with ❤️ for medical image quality assessment
+Built by KaamosWare for medical image quality assessment.
